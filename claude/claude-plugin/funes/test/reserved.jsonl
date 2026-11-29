@@ -1,0 +1,4 @@
+{"type":"user","uuid":"u1","timestamp":"2026-11-27T10:00:00.000Z","cwd":"/repo","message":{"role":"user","content":"Look the thing up."}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","timestamp":"2026-11-27T10:00:01.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"lookup","input":{"query":"thing","__type":"Thing","nested":{"value":1,"__type":"Inner"},"list":[{"__type":"x"}],"label":"__type"}}]}}
+{"type":"user","uuid":"r1","parentUuid":"a1","timestamp":"2026-11-27T10:00:02.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"found it"}]},"toolUseResult":{"__type":"Result","value":{"__type":5}}}
+{"type":"assistant","uuid":"a2","parentUuid":"r1","timestamp":"2026-11-27T10:00:03.000Z","__type":"Envelope","message":{"role":"assistant","content":"It is found."}}

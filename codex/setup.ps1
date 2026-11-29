@@ -125,7 +125,7 @@ function Get-CodexLastTurn([string]$src) {
     $sample = [string]::Join("`n", @(@($lines[0]) + @($lines | Select-Object -Last 32)))
     $turns = ConvertFrom-CodexRollout $sample ([IO.Path]::GetFileNameWithoutExtension($src))
     if (-not $turns.Count) { return '' }
-    $last = $script:FunesJson.DeserializeObject($turns[$turns.Count - 1])
+    $last = ConvertFrom-FunesJson ($turns[$turns.Count - 1])
     return "$($last['session_id']) $($last['ts'])"
 }
 

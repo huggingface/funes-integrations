@@ -131,7 +131,7 @@ function Get-ClaudeLastTurn([string]$src) {
     if (-not $harness) { $harness = 'claude' }
     $turns = ConvertFrom-ClaudeTranscript $tail (Get-ClaudeStem $src) $harness ''
     if (-not $turns.Count) { return '' }
-    $last = $script:FunesJson.DeserializeObject($turns[$turns.Count - 1])
+    $last = ConvertFrom-FunesJson ($turns[$turns.Count - 1])
     return "$($last['session_id']) $($last['ts'])"
 }
 

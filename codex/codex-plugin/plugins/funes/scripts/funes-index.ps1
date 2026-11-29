@@ -154,7 +154,7 @@ function Get-CodexVersion([string]$src) {
     if (-not $src -or -not [IO.File]::Exists($src)) { return '' }
     try { $lines = (Read-FunesText $src).Split([char]10) } catch { return '' }
     foreach ($line in ($lines | Select-Object -First 5)) {
-        try { $r = $script:FunesJson.DeserializeObject($line) } catch { continue }
+        try { $r = ConvertFrom-FunesJson ($line) } catch { continue }
         if ($r -is $script:FunesDict -and $r['type'] -ceq 'session_meta' -and $r['payload'] -is $script:FunesDict -and $r['payload']['cli_version'] -is [string]) {
             return $r['payload']['cli_version']
         }
@@ -287,7 +287,7 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
 
         $src = ''
         try {
-            $hookEvent = $script:FunesJson.DeserializeObject((Read-FunesText $payload))
+            $hookEvent = ConvertFrom-FunesJson ((Read-FunesText $payload))
             if ($hookEvent -is $script:FunesDict) { $src = Get-CodexRollout $hookEvent }
         } catch {}
         Set-FunesHubOrigin (Get-CodexVersion $src)

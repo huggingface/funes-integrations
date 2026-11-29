@@ -1,0 +1,5 @@
+{"timestamp":"2026-11-27T10:00:00.000Z","type":"session_meta","payload":{"id":"reserved","cwd":"/repo","cli_version":"0.172.0"}}
+{"timestamp":"2026-11-27T10:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Look the thing up."}]}}
+{"timestamp":"2026-11-27T10:00:02.000Z","type":"response_item","payload":{"type":"function_call","name":"lookup","arguments":"{\"__type\":\"Thing\"}","call_id":"c1"}}
+{"timestamp":"2026-11-27T10:00:03.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":{"value":1,"__type":"Result","items":[{"__type":"x"}],"label":"__type"}}}
+{"timestamp":"2026-11-27T10:00:04.000Z","type":"response_item","__type":"Envelope","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"It is found."}]}}

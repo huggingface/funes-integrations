@@ -56,6 +56,14 @@ try {
     }
     if ((Invoke-Convert @($session)) -cne $want) { Fail 'the turns on stdout differ from the turns file' }
 
+    # Objects keyed `__type`, which .NET's JSON reader takes for the name of a type to make and its
+    # writer moves to the front: every turn kept, keys in their order, as `convert` writes them.
+    $reserved = Join-Path $out 'reserved.funes.jsonl'
+    [void](Invoke-Convert @((Join-Path $Here 'reserved.jsonl'), $reserved))
+    $want = [IO.File]::ReadAllText((Join-Path $Here 'reserved.funes.jsonl'))
+    $text = [IO.File]::ReadAllText($reserved)
+    if ($text -cne $want) { Fail "a __type key changed the turns: $(Show-Difference $want $text)" }
+
     # The numbering of a session the memory already holds, from its row in `--indexed`. In
     # `queued.jsonl`, q1 and q2 were typed while Claude was working, and a2 and a3 are one reply
     # written as two lines with one stamp.

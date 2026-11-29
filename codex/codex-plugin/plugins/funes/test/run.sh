@@ -20,6 +20,15 @@ if [ "$out/got.funes.jsonl" -nt "$HERE/session.jsonl" ] || [ "$out/got.funes.jso
     exit 1
 fi
 
+# Objects keyed `__type` in a tool's output and a record: every turn kept, keys in their order.
+# convert.ps1, whose JSON reader takes that key for a type to make, checks itself against the same
+# turns.
+"$HERE/../convert" "$HERE/reserved.jsonl" "$out/reserved.funes.jsonl"
+if ! diff -u "$HERE/reserved.funes.jsonl" "$out/reserved.funes.jsonl"; then
+    echo "codex converter: a __type key changed the turns — see the diff above" >&2
+    exit 1
+fi
+
 # The first four turns were captured with Codex 0.169.0, a Stop hook and a local mock model server.
 # Paths and session metadata are normalized. Later turns cover multiple hooks and user messages
 # that quote or mix hook text.

@@ -130,7 +130,7 @@ function Get-ClaudeVersion([string]$src) {
     try { $lines = (Read-FunesText $src).TrimEnd([char]10).Split([char]10) } catch { return '' }
     $version = ''
     foreach ($line in ($lines | Select-Object -Last 20)) {
-        try { $r = $script:FunesJson.DeserializeObject($line) } catch { continue }
+        try { $r = ConvertFrom-FunesJson ($line) } catch { continue }
         if ($r -is $script:FunesDict -and $r['version'] -is [string]) { $version = $r['version'] }
     }
     return $version
@@ -270,7 +270,7 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
         # never exists, which Convert-ClaudeOne skips.
         $named = ''
         try {
-            $hookEvent = $script:FunesJson.DeserializeObject((Read-FunesText $payload))
+            $hookEvent = ConvertFrom-FunesJson ((Read-FunesText $payload))
             if ($hookEvent -is $script:FunesDict) {
                 if ($hookEvent['transcript_path'] -is [string]) { $named = $hookEvent['transcript_path'] }
                 if ($hookEvent['agent_transcript_path'] -is [string] -and $hookEvent['agent_transcript_path']) { $named = $hookEvent['agent_transcript_path'] }

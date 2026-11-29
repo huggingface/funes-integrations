@@ -23,6 +23,15 @@ if [ "$out/got.funes.jsonl" -nt "$HERE/session.jsonl" ] || [ "$out/got.funes.jso
     exit 1
 fi
 
+# Objects keyed `__type` in a call's input, a tool's result and a record: every turn kept, keys in
+# their order. convert.ps1, whose JSON reader takes that key for a type to make, checks itself
+# against the same turns.
+"$HERE/../convert" "$HERE/reserved.jsonl" "$out/reserved.funes.jsonl"
+if ! diff -u "$HERE/reserved.funes.jsonl" "$out/reserved.funes.jsonl"; then
+    echo "claude converter: a __type key changed the turns — see the diff above" >&2
+    exit 1
+fi
+
 # The numbering of a session the memory already holds, from its row in `--indexed`. In
 # `queued.jsonl`, q1 and q2 were typed while Claude was working, and a2 and a3 are one reply written
 # as two lines with one stamp.

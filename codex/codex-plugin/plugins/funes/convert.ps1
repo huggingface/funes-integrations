@@ -27,6 +27,12 @@ $script:FunesUtf8 = [System.Text.UTF8Encoding]::new($false)
 # the same string, which the reader takes for text.
 $script:FunesDateSlash = [regex]::new('(?<!\\)(?<b>(?:\\\\)*)\\/')
 
+# The reader takes an object's `__type` key for the name of a .NET type to make, and fails on the
+# line; the writer moves such a key to the front of its object. So the name is read as a stand-in,
+# a string no rollout holds, and the writer's output gets the name back.
+$script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"__type"')
+$script:FunesTypeStandIn = '"__type' + [char]0xE000 + '"'
+
 # The writer escapes, besides what JSON must, & ' < > and U+0085, U+2028 and U+2029, which jq
 # writes as they are: each comes back. jq escapes DEL, which the writer leaves literal.
 $script:FunesUnescapes = foreach ($c in 0x26, 0x27, 0x3c, 0x3e, 0x85, 0x2028, 0x2029) {
@@ -52,7 +58,18 @@ function ConvertTo-FunesJson($v) {
     if ($s.IndexOf($script:FunesDel, [StringComparison]::Ordinal) -ge 0) {
         $s = $s.Replace($script:FunesDel, $script:FunesDelEscaped)
     }
+    if ($s.IndexOf($script:FunesTypeStandIn, [StringComparison]::Ordinal) -ge 0) {
+        $s = $s.Replace($script:FunesTypeStandIn, '"__type"')
+    }
     return $s
+}
+
+# A JSON text as the value it spells: dictionaries, object arrays, strings, numbers, booleans.
+# Throws when it is not JSON.
+function ConvertFrom-FunesJson([string]$text) {
+    if ($text.Contains('"__type"')) { $text = $script:FunesTypeName.Replace($text, '${1}' + $script:FunesTypeStandIn) }
+    if ($text.Contains('\/Date(')) { $text = $script:FunesDateSlash.Replace($text, '${b}/') }
+    return , $script:FunesJson.DeserializeObject($text)
 }
 
 # A file's text, read while its writer may still hold it open.
@@ -71,8 +88,7 @@ function Read-FunesRecords([string]$text) {
     $records = $script:FunesList::new()
     foreach ($line in $text.Split([char]10)) {
         if ($line.Length -eq 0) { continue }
-        if ($line.Contains('\/Date(')) { $line = $script:FunesDateSlash.Replace($line, '${b}/') }
-        try { $r = $script:FunesJson.DeserializeObject($line) } catch { continue }
+        try { $r = ConvertFrom-FunesJson $line } catch { continue }
         if ($r -is $script:FunesDict) { $records.Add($r) }
     }
     return , $records

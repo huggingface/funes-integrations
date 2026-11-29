@@ -56,6 +56,14 @@ try {
     }
     if ((Invoke-Convert @($session)) -cne $want) { Fail 'the turns on stdout differ from the turns file' }
 
+    # Objects keyed `__type`, which .NET's JSON reader takes for the name of a type to make and its
+    # writer moves to the front: every turn kept, keys in their order, as `convert` writes them.
+    $reserved = Join-Path $out 'reserved.funes.jsonl'
+    [void](Invoke-Convert @((Join-Path $Here 'reserved.jsonl'), $reserved))
+    $want = [IO.File]::ReadAllText((Join-Path $Here 'reserved.funes.jsonl'))
+    $text = [IO.File]::ReadAllText($reserved)
+    if ($text -cne $want) { Fail "a __type key changed the turns: $(Show-Difference $want $text)" }
+
     # The first four turns were captured with Codex 0.169.0, a Stop hook and a local mock model
     # server. Paths and session metadata are normalized. Later turns cover multiple hooks and user
     # messages that quote or mix hook text.
