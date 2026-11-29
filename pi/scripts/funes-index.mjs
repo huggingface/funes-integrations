@@ -53,12 +53,16 @@ function executable(path) {
 
 // FUNES_BIN, else the first funes on PATH, else one in a common install directory (an agent can run
 // with a minimal PATH, e.g. launched from an IDE). A PATH entry that is not absolute names a
-// directory of the project pi runs in, so it is skipped.
+// directory of the project pi runs in, so it is skipped. Windows lets an entry be quoted, as in
+// `"C:\Program Files\funes"`: the quotes are not part of it.
 function findFunes() {
   if (process.env.FUNES_BIN) return process.env.FUNES_BIN;
   const windows = process.platform === "win32";
   const home = homedir();
-  const dirs = (process.env.PATH ?? "").split(delimiter).filter((dir) => isAbsolute(dir));
+  const dirs = (process.env.PATH ?? "")
+    .split(delimiter)
+    .map((dir) => (windows ? dir.replace(/^"(.*)"$/, "$1") : dir))
+    .filter((dir) => isAbsolute(dir));
   dirs.push(join(home, ".local", "bin"));
   if (!windows) dirs.push("/opt/homebrew/bin", "/usr/local/bin", join(home, "go", "bin"), "/usr/bin", "/bin");
   return dirs.map((dir) => join(dir, windows ? "funes.exe" : "funes")).find(executable);

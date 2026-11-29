@@ -121,6 +121,15 @@ if (relative.status !== 0) fail(`the worker exited ${relative.status}: ${relativ
 asked([], "with only a relative PATH entry holding funes");
 if (!readFileSync(sync, "utf8").includes("index ABORT: funes not found")) fail("a worker that found no funes did not say so");
 
+// Windows lets a PATH entry be quoted, as one with a space in it often is: the entry is the
+// directory between the quotes.
+if (process.platform === "win32") {
+  const spaced = join(root, "Program Files", "funes");
+  fakeFunes(spaced, `process.env.FUNES_TEST_NAME = "quoted: ";\n${RECORDER}`);
+  run([], { PATH: `"${spaced}"` });
+  asked([`quoted: ${index}`], "with funes in a quoted PATH entry");
+}
+
 // With no funes on PATH, the directory funes's installer puts it in.
 fakeFunes(join(home, ".local", "bin"), `process.env.FUNES_TEST_NAME = "installed: ";\n${RECORDER}`);
 run([], { PATH: join(root, "empty") });
