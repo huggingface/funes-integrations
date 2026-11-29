@@ -223,11 +223,18 @@ function Set-CodexHooks([string]$memory) {
     }
 }
 
+# An argument as PowerShell reads it back, for a command printed to paste there: quoted when it
+# holds anything but the characters a path or a memory name is made of.
+function Format-FunesArgument([string]$a) {
+    if ($a -match '^[\w.:/\\=+-]+$') { return $a }
+    return "'" + $a.Replace("'", "''") + "'"
+}
+
 function Write-CodexManualAdd([string]$memory) {
-    Write-Output "  codex plugin marketplace add $PluginRoot"
+    Write-Output "  codex plugin marketplace add $(Format-FunesArgument $PluginRoot)"
     Write-Output "  codex plugin add $PluginId"
-    $register = "  codex mcp add funes --env `"$McpEnv`" -- $Funes mcp"
-    if ($memory) { $register += " $memory" }
+    $register = "  codex mcp add funes --env $(Format-FunesArgument $McpEnv) -- $(Format-FunesArgument $Funes) mcp"
+    if ($memory) { $register += " $(Format-FunesArgument $memory)" }
     Write-Output $register
 }
 

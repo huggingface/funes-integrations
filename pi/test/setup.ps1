@@ -23,7 +23,8 @@ function Read-Text([string]$path) { [IO.File]::ReadAllText($path) }
 function Test-File([string]$path) { [IO.File]::Exists($path) }
 
 try {
-    $userHome = Join-Path $tmp 'home'
+    # A home whose name holds a space, as many a Windows profile's does.
+    $userHome = Join-Path $tmp 'home dir'
     $bin = Join-Path $tmp 'bin'
     [void][IO.Directory]::CreateDirectory((Join-Path $userHome '.funes\agents'))
     New-FunesFake $bin @('pi')
@@ -87,9 +88,11 @@ try {
     # Already absent remains a successful no-op.
     [void](Invoke-Setup @('remove'))
 
-    # With no `pi` on PATH, what is funes's own still goes, and the rest is spelled out.
-    [void](Invoke-Setup @('add', 'acme/kb'))
+    # With no `pi` on PATH, the command that registers it is spelled out, its argument as PowerShell
+    # reads it back: the home holds a space. What is funes's own still goes at removal.
     $env:PATH = Get-FunesTestPath ''
+    $out = Invoke-Setup @('add', 'acme/kb')
+    if (-not $out.Contains("pi install '$dir'")) { Fail "the manual step is not spelled for PowerShell:`n$out" }
     $out = Invoke-Setup @('remove')
     if (-not $out.Contains('remove the registration manually')) { Fail "no manual step: $out" }
     if (Test-Path -LiteralPath $spool) { Fail 'the spool stays without pi' }

@@ -237,11 +237,18 @@ function Set-ClaudeHooks([string]$memory) {
     }
 }
 
+# An argument as PowerShell reads it back, for a command printed to paste there: quoted when it
+# holds anything but the characters a path or a memory name is made of.
+function Format-FunesArgument([string]$a) {
+    if ($a -match '^[\w.:/\\=+-]+$') { return $a }
+    return "'" + $a.Replace("'", "''") + "'"
+}
+
 function Write-ClaudeManualAdd([string]$memory) {
-    Write-Output "  claude plugin marketplace add $PluginRoot"
+    Write-Output "  claude plugin marketplace add $(Format-FunesArgument $PluginRoot)"
     Write-Output "  claude plugin install $PluginId"
-    $register = "  claude mcp add funes -s user -e `"$McpEnv`" -- $Funes mcp"
-    if ($memory) { $register += " $memory" }
+    $register = "  claude mcp add funes -s user -e $(Format-FunesArgument $McpEnv) -- $(Format-FunesArgument $Funes) mcp"
+    if ($memory) { $register += " $(Format-FunesArgument $memory)" }
     Write-Output $register
 }
 

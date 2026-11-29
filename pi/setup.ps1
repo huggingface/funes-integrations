@@ -29,6 +29,13 @@ function Exit-Usage {
 
 function Test-Pi { $null -ne (Get-Command pi -ErrorAction SilentlyContinue) }
 
+# An argument as PowerShell reads it back, for a command printed to paste there: quoted when it
+# holds anything but the characters a path is made of.
+function Format-FunesArgument([string]$a) {
+    if ($a -match '^[\w.:/\\=+-]+$') { return $a }
+    return "'" + $a.Replace("'", "''") + "'"
+}
+
 function Set-PiRecord([string]$name, [string]$value) {
     [IO.File]::WriteAllText((Join-Path $Here $name), "$value`n", $Utf8)
 }
@@ -98,7 +105,7 @@ function Add-Pi([string]$memory) {
 
     if (-not (Test-Pi)) {
         Write-Output "the funes pi extension is installed at $Here"
-        Write-Output "``pi`` is not on PATH. Once it is, run:  pi install $Here"
+        Write-Output "``pi`` is not on PATH. Once it is, run:  pi install $(Format-FunesArgument $Here)"
         return
     }
 
@@ -126,7 +133,7 @@ function Remove-Pi {
     foreach ($name in 'memory', 'spool', 'sessions', 'seed-pending', 'swept', 'scripts\pushed') { Remove-PiPath (Join-Path $Here $name) }
 
     if (-not (Test-Pi)) {
-        Write-Output "``pi`` is not on PATH: the extension and its automation were removed. Once it is, remove the registration manually:  pi remove $Here"
+        Write-Output "``pi`` is not on PATH: the extension and its automation were removed. Once it is, remove the registration manually:  pi remove $(Format-FunesArgument $Here)"
         return
     }
 

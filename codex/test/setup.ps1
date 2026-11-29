@@ -26,7 +26,8 @@ function Test-File([string]$path) { [IO.File]::Exists($path) }
 function Set-Stamp([string]$path, [string]$when) { [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::Parse($when, [Globalization.CultureInfo]::InvariantCulture).ToUniversalTime()) }
 
 try {
-    $userHome = Join-Path $tmp 'home'
+    # A home whose name holds a space, as many a Windows profile's does.
+    $userHome = Join-Path $tmp 'home dir'
     $bin = Join-Path $tmp 'bin'
     [void][IO.Directory]::CreateDirectory((Join-Path $userHome '.funes\agents'))
     New-FunesFake $bin @('codex')
@@ -187,9 +188,13 @@ try {
     # Already absent remains a successful no-op.
     [void](Invoke-Setup @('remove'))
 
-    # With no `codex` on PATH, what is funes's own still goes, and the rest is spelled out.
-    [void](Invoke-Setup @('add', 'acme/kb'))
+    # With no `codex` on PATH, the commands that register it are spelled out, each argument as
+    # PowerShell reads it back: the home holds a space. What is funes's own still goes at removal.
     $env:PATH = Get-FunesTestPath ''
+    $out = Invoke-Setup @('add', 'acme/kb')
+    foreach ($line in "  codex plugin marketplace add '$marketplace'", "  codex mcp add funes --env 'HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex' -- funes mcp acme/kb") {
+        if (-not $out.Contains($line)) { Fail "the manual step is not spelled for PowerShell, wanted:`n$line`ngot:`n$out" }
+    }
     $out = Invoke-Setup @('remove')
     if (-not $out.Contains('remove the registrations manually')) { Fail "no manual steps: $out" }
     if (Test-Path -LiteralPath $spool) { Fail 'the spool stays without codex' }
