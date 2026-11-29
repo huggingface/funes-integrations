@@ -123,10 +123,24 @@ function Write-FunesTurns([string]$out, $lines, [string]$src) {
     try {
         Write-FunesLines $tmp $lines
         [IO.File]::SetLastWriteTimeUtc($tmp, [IO.File]::GetLastWriteTimeUtc($src))
-        if ([IO.File]::Exists($out)) { [IO.File]::Delete($out) }
-        [IO.File]::Move($tmp, $out)
+        Move-FunesTurns $tmp $out
     } finally {
         if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    }
+}
+
+# `$tmp` into the place of `$out` in one step, as a rename does elsewhere: whoever reads `$out` finds
+# the old turns or the new, never neither. Whether there is a file to replace can change between the
+# look and the move, as another converter writes it or funes drains it, so the move is tried again.
+function Move-FunesTurns([string]$tmp, [string]$out) {
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            if ([IO.File]::Exists($out)) { [IO.File]::Replace($tmp, $out, [NullString]::Value) } else { [IO.File]::Move($tmp, $out) }
+            return
+        } catch [System.IO.IOException] {
+            if ($attempt -ge 5) { throw }
+            Start-Sleep -Milliseconds (20 * $attempt)
+        }
     }
 }
 

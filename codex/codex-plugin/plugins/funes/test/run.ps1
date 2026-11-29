@@ -56,6 +56,14 @@ try {
     }
     if ((Invoke-Convert @($session)) -cne $want) { Fail 'the turns on stdout differ from the turns file' }
 
+    # Over a turns file already there, as the hooks convert a session again: replaced whole, in one
+    # step, and stamped with the rollout's time.
+    [IO.File]::WriteAllText($got, 'stale')
+    [void](Invoke-Convert @($session, $got))
+    if ([IO.File]::ReadAllText($got) -cne $want -or [IO.File]::GetLastWriteTimeUtc($got) -ne [IO.File]::GetLastWriteTimeUtc($session)) {
+        Fail 'a turns file already there was not replaced'
+    }
+
     # Objects keyed `__type`, which .NET's JSON reader takes for the name of a type to make and its
     # writer moves to the front: every turn kept, keys in their order, as `convert` writes them.
     $reserved = Join-Path $out 'reserved.funes.jsonl'
