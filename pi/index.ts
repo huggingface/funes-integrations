@@ -30,7 +30,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 import { convertLive, convertTree } from "./convert.mjs";
 
@@ -220,13 +220,24 @@ const WORKER = join(HERE, "scripts", "funes-index.mjs");
 // directory, so that runtime reads no configuration of the project's. A Bun-compiled pi is that
 // runtime once BUN_BE_BUN turns it back into Bun. Deno runs a script only with `run` and the
 // permissions to do its work.
+// The worker's environment: funes's, with a FUNES_BIN that names a path, not a program to find on
+// PATH, read against pi's directory, where `funes mcp` reads it, rather than the worker's own.
+function workerEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = funesEnv();
+  const bin = env.FUNES_BIN;
+  const separator = process.platform === "win32" ? /[\\/]/ : /\//;
+  if (bin && !isAbsolute(bin) && separator.test(bin)) env.FUNES_BIN = resolve(bin);
+  if (process.versions.bun) env.BUN_BE_BUN = "1";
+  return env;
+}
+
 function runWorker(...args: string[]) {
   if (!SPOOL || !existsSync(WORKER)) return;
   const argv = process.versions.deno ? ["run", "--allow-all", WORKER, ...args] : [WORKER, ...args];
   try {
     const child = spawn(process.execPath, argv, {
       cwd: dirname(WORKER),
-      env: process.versions.bun ? { ...funesEnv(), BUN_BE_BUN: "1" } : funesEnv(),
+      env: workerEnv(),
       detached: true,
       stdio: "ignore",
       windowsHide: true,

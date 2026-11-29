@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fakeFunes } from "./fake.mjs";
 
@@ -126,6 +126,7 @@ import { readdirSync, renameSync, writeFileSync } from "node:fs";
 const log = ${JSON.stringify(log)};
 writeFileSync(log + ".agent", process.env.HF_HUB_USER_AGENT_ORIGIN ?? "");
 writeFileSync(log + ".cwd", process.cwd());
+writeFileSync(log + ".bin", process.env.FUNES_BIN ?? "");
 const args = process.argv.slice(2);
 const lines = ["funes-index.mjs" + (args.length ? " " + args.join(" ") : ""), ...readdirSync(${JSON.stringify(spool)}).sort()];
 writeFileSync(log + ".tmp", lines.join("\\n") + "\\n");
@@ -178,9 +179,10 @@ for await (const line of createInterface({ input: process.stdin })) { process.st
 process.exit(0);
 `;
 
-async function startup(memory, { body = mcpServer(), missing = "" } = {}) {
+async function startup(memory, { body = mcpServer(), missing = "", relativeBin = false } = {}) {
   const root = scratch("funes-pi-startup-");
-  process.env.FUNES_BIN = missing ? join(root, missing) : fakeFunes(root, body);
+  const fake = missing ? join(root, missing) : fakeFunes(root, body);
+  process.env.FUNES_BIN = relativeBin ? relative(process.cwd(), fake) : fake;
   const { ext, sessions, log } = install(root, { memory, pending: true });
   // pi's layout: one directory per project under the sessions root.
   session(join(sessions, "--Users-me-repo--"), "session.jsonl");
@@ -190,7 +192,7 @@ async function startup(memory, { body = mcpServer(), missing = "" } = {}) {
   await handlers.session_start({ reason: "startup" }, { ui: { notify: (text) => notices.push(text) } });
 
   if (existsSync(join(ext, "seed-pending"))) throw new Error("the pending history was not converted");
-  return { root, ext, log: await workerLog(log, memory || "the local memory"), notices, tools: handlers.tools };
+  return { root, ext, fake, log: await workerLog(log, memory || "the local memory"), notices, tools: handlers.tools };
 }
 
 // A turn of the session at `file`, with `stale` written since the last sweep and `foreign` a
@@ -234,6 +236,15 @@ if (local.notices.length) throw new Error(`local memory: unexpected notices: ${l
 const bound = await startup("acme/kb");
 if (bound.log !== "funes-index.mjs --publish acme/kb\nsession.funes.jsonl\n") {
   throw new Error(`memory bound: expected the publish worker to find the seeded session, got:\n${bound.log}`);
+}
+// A FUNES_BIN that is a relative path names funes from pi's directory, where `funes mcp` starts:
+// the worker, which runs in its own, is handed it resolved.
+{
+  const got = await startup("", { relativeBin: true });
+  if (got.tools.map((tool) => tool.name).join() !== "recall") throw new Error(`relative FUNES_BIN: recall not registered: ${got.notices}`);
+  const handed = readFileSync(join(got.root, "worker.log.bin"), "utf8");
+  const same = WINDOWS ? handed.toLowerCase() === got.fake.toLowerCase() : handed === got.fake;
+  if (!isAbsolute(handed) || !same) throw new Error(`relative FUNES_BIN: the worker was handed ${handed}, not ${got.fake}`);
 }
 // A funes that answers the handshake and exits: the next request meets a closed pipe. The
 // extension still loads, indexes what it can, and says recall is unavailable.
