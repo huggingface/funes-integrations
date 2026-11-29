@@ -27,6 +27,9 @@ try {
     $userHome = Join-Path $tmp 'home dir'
     $bin = Join-Path $tmp 'bin'
     [void][IO.Directory]::CreateDirectory((Join-Path $userHome '.funes\agents'))
+    # A profile's own AppData\Local, where Windows PowerShell keeps its module cache: without one,
+    # it writes the cache into the directory it runs in.
+    [void][IO.Directory]::CreateDirectory((Join-Path $userHome 'AppData\Local'))
     New-FunesFake $bin @('pi')
     # The JS runtime the seed converts with, found before PATH is cut down to the fakes.
     $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1

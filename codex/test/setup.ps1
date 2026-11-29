@@ -30,6 +30,9 @@ try {
     $userHome = Join-Path $tmp 'home dir'
     $bin = Join-Path $tmp 'bin'
     [void][IO.Directory]::CreateDirectory((Join-Path $userHome '.funes\agents'))
+    # A profile's own AppData\Local, where Windows PowerShell keeps its module cache: without one,
+    # it writes the cache into the directory it runs in.
+    [void][IO.Directory]::CreateDirectory((Join-Path $userHome 'AppData\Local'))
     New-FunesFake $bin @('codex')
     $env:USERPROFILE = $userHome
     $env:PATH = Get-FunesTestPath $bin
