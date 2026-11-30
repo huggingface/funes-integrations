@@ -191,10 +191,14 @@ day_listing other
 "$setup" add acme/kb >/dev/null
 [ "$(jq -s length "$seeded")" = 5 ] || fail "a session no listing names left its queued messages out"
 
-# Re-run to bind the local memory: the file goes, and so do the boundary hooks.
-"$setup" add >/dev/null
+# Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes named by a
+# relative path is registered by its absolute one, as Claude Code starts the MCP server elsewhere.
+: >"$FUNES_TEST_CLI_LOG"
+(cd "$tmp" && FUNES_BIN=./bin/funes "$setup" add >/dev/null)
 [ ! -e "$plugin/funes/scripts/memory" ] || fail "the memory file was left stale"
 jq -e '.hooks | has("SessionEnd") | not' "$hooks" >/dev/null || fail "a local install publishes"
+grep -qxF "mcp add funes -s user -e HF_HUB_USER_AGENT_ORIGIN=funes; agent/claude -- $tmp/bin/funes mcp" "$FUNES_TEST_CLI_LOG" ||
+    fail "recall is not registered with funes's absolute path: $(cat "$FUNES_TEST_CLI_LOG")"
 
 # Remove: the registrations, the spool, a pre-registry install — and never the memory.
 legacy="$HOME/.funes/integrations/claude-plugin"

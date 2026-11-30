@@ -14,6 +14,8 @@ $Marketplace = 'huggingface'
 
 $Funes = $env:FUNES_BIN
 if (-not $Funes) { $Funes = 'funes' }
+# A path is made absolute: the hooks and the MCP server run in other directories.
+if ($Funes -match '[\\/]') { $Funes = [IO.Path]::GetFullPath($Funes) }
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.
@@ -55,13 +57,6 @@ function Get-ClaudeSpool {
 
 function Remove-ClaudePath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
-}
-
-# The funes funes handed this script, as the hooks run it: a pinned path made absolute, since the
-# hooks run in another directory, or else the name they look for.
-function Get-FunesPin {
-    if ($Funes -match '[\\/]' -and -not [IO.Path]::IsPathRooted($Funes)) { return [IO.Path]::GetFullPath($Funes) }
-    return $Funes
 }
 
 # The rows convert.ps1 numbers sessions by, from the `funes sessions` listing of the local memory, a
@@ -194,7 +189,7 @@ function Add-Claude([string]$memory) {
     $spool = Get-ClaudeSpool
     [void][IO.Directory]::CreateDirectory($spool)
     Set-FunesRecord 'spool' $spool
-    Set-FunesRecord 'funes-bin' (Get-FunesPin)
+    Set-FunesRecord 'funes-bin' $Funes
     Invoke-ClaudeSeed $spool
 
     if (-not (Test-Claude)) {

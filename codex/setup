@@ -12,6 +12,11 @@ PLUGIN_ID="funes@huggingface"
 MARKETPLACE="huggingface"
 
 FUNES="${FUNES_BIN:-funes}"
+# A path is made absolute: the MCP server runs in another directory.
+case $FUNES in
+/*) ;;
+*/*) FUNES="$PWD/${FUNES#./}" ;;
+esac
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.
