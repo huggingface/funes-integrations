@@ -48,7 +48,6 @@ public static class FunesFake {
                 using (var stdout = Console.OpenStandardOutput()) stdout.Write(page, 0, page.Length);
                 return 0;
             }
-            // funes asks its questions at a terminal, where nobody answers a worker's.
             string terminal = Console.IsInputRedirected ? "" : " (stdin is a terminal)";
             if (log != null) Append(log, (Environment.GetEnvironmentVariable("HF_HUB_USER_AGENT_ORIGIN") ?? "") + ": " + line + terminal + "\n");
             if (log != null) try { File.WriteAllText(log + ".cwd", Environment.CurrentDirectory); } catch (IOException) {}

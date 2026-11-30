@@ -290,7 +290,6 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     if ($run.Code -ne 0) { Fail "the hook exited $($run.Code): $($run.Out)" }
     if ($clock.Elapsed.TotalSeconds -gt 10) { Fail "the hook took $($clock.Elapsed.TotalSeconds) s to return" }
     Wait-File "$spool\rollout-e.funes.jsonl" 'the detached worker never converted the rollout the hook named'
-    # The worker's console is hidden: funes, started from it, reads no terminal.
     for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
     Assert-Asked @($index) 'from the detached worker'
     # Windows deletes no directory a process runs in, and removing funes deletes the data directory.

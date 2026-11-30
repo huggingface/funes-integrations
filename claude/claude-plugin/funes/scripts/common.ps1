@@ -53,10 +53,9 @@ function ConvertTo-FunesArgument([string]$a) {
     return '"' + ($a -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
 }
 
-# Run funes at `$exe` with `$arguments`, unattended: its standard input is empty, as funes asks a
-# terminal its questions and waits for the answers. Its output is read as the UTF-8 it writes.
-# Returns its exit status (`Code`), standard output (`Out`) and standard error (`Err`). Throws when
-# it does not start.
+# Run funes at `$exe` with `$arguments` and an empty standard input (given a terminal, funes asks
+# and waits), its output read as the UTF-8 it writes. Returns its exit status (`Code`), standard
+# output (`Out`) and standard error (`Err`). Throws when it does not start.
 function Invoke-FunesProcess([string]$exe, [string[]]$arguments) {
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     $info = [System.Diagnostics.ProcessStartInfo]::new($exe)
