@@ -37,9 +37,14 @@ $script:FunesDateSlash = [regex]::new('(?<!\\)(?<b>(?:\\\\)*)\\/')
 
 # The reader takes an object's `__type` key for the name of a .NET type to make, and fails on the
 # line; the writer moves such a key to the front of its object. So the name is read as a stand-in,
-# a string no transcript holds, and the writer's output gets the name back.
-$script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"__type"')
+# a string no transcript holds, and the writer's output gets the name back. JSON may spell any of
+# its characters as an escape, hex digits in either case, and every such spelling is the name.
+$script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"' + (@(foreach ($c in [char[]]'__type') {
+                $hex = '{0:x4}' -f [int]$c
+                '(?:' + $c + '|\\u' + (@(foreach ($d in [char[]]$hex) { if ($d -match '[a-f]') { "[$d$([char]::ToUpperInvariant($d))]" } else { $d } }) -join '') + ')'
+            }) -join '') + '"')
 $script:FunesTypeStandIn = '"__type' + [char]0xE000 + '"'
+$script:FunesEscape = [string][char]92 + 'u'
 
 # The writer escapes, besides what JSON must, & ' < > and U+0085, U+2028 and U+2029, which jq and
 # serde_json write as they are: each comes back. jq escapes DEL where serde_json, which serialized
@@ -73,7 +78,7 @@ function ConvertTo-FunesJson($v, [bool]$serde = $false) {
 # A JSON text as the value it spells: dictionaries, object arrays, strings, numbers, booleans.
 # Throws when it is not JSON.
 function ConvertFrom-FunesJson([string]$text) {
-    if ($text.Contains('"__type"')) { $text = $script:FunesTypeName.Replace($text, '${1}' + $script:FunesTypeStandIn) }
+    if ($text.Contains('__type') -or $text.Contains($script:FunesEscape)) { $text = $script:FunesTypeName.Replace($text, '${1}' + $script:FunesTypeStandIn) }
     if ($text.Contains('\/Date(')) { $text = $script:FunesDateSlash.Replace($text, '${b}/') }
     return , $script:FunesJson.DeserializeObject($text)
 }

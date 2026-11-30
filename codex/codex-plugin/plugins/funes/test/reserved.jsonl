@@ -3,3 +3,4 @@
 {"timestamp":"2026-11-27T10:00:02.000Z","type":"response_item","payload":{"type":"function_call","name":"lookup","arguments":"{\"__type\":\"Thing\"}","call_id":"c1"}}
 {"timestamp":"2026-11-27T10:00:03.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":{"value":1,"__type":"Result","items":[{"__type":"x"}],"label":"__type"}}}
 {"timestamp":"2026-11-27T10:00:04.000Z","type":"response_item","__type":"Envelope","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"It is found."}]}}
+{"timestamp":"2026-11-27T10:00:05.000Z","type":"response_item","\u005f_type":"Envelope","payload":{"type":"function_call_output","call_id":"c1","output":{"__typ\u0065":"Result","n":2,"inner":{"\u005F\u005F\u0074\u0079\u0070\u0065":"x"}}}}
