@@ -66,19 +66,23 @@ function ConvertTo-FunesArgument([string]$a) {
     return '"' + ($a -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
 }
 
-# Run funes at `$exe` with `$arguments`, its output read as the UTF-8 it writes. Returns its exit
-# status (`Code`), standard output (`Out`) and standard error (`Err`). Throws when it does not start.
+# Run funes at `$exe` with `$arguments`, unattended: its standard input is empty, as funes asks a
+# terminal its questions and waits for the answers. Its output is read as the UTF-8 it writes.
+# Returns its exit status (`Code`), standard output (`Out`) and standard error (`Err`). Throws when
+# it does not start.
 function Invoke-FunesProcess([string]$exe, [string[]]$arguments) {
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     $info = [System.Diagnostics.ProcessStartInfo]::new($exe)
     $info.Arguments = [string]::Join(' ', @($arguments | ForEach-Object { ConvertTo-FunesArgument $_ }))
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
     $info.StandardOutputEncoding = $utf8
     $info.StandardErrorEncoding = $utf8
     $process = [System.Diagnostics.Process]::Start($info)
+    $process.StandardInput.Close()
     $stderr = $process.StandardError.ReadToEndAsync()
     $stdout = $process.StandardOutput.ReadToEnd()
     $process.WaitForExit()

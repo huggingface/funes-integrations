@@ -284,11 +284,15 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     $payload['transcript_path'] = [string](Join-Path $tree 'rollout-e.jsonl')
     $payload['last_assistant_message'] = [string]::new([char]'x', 1100000)
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    Write-Text $log ''
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $run = Invoke-FunesTestProgram $powershell @('-NoProfile', '-Command', $command) ($script:FunesJson.Serialize($payload))
     if ($run.Code -ne 0) { Fail "the hook exited $($run.Code): $($run.Out)" }
     if ($clock.Elapsed.TotalSeconds -gt 10) { Fail "the hook took $($clock.Elapsed.TotalSeconds) s to return" }
     Wait-File "$spool\rollout-e.funes.jsonl" 'the detached worker never converted the rollout the hook named'
+    # The worker's console is hidden: funes, started from it, reads no terminal.
+    for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
+    Assert-Asked @($index) 'from the detached worker'
     # Trusting the hooks pins a hash of the plugin's contents: no run wrote into it.
     Start-Sleep -Seconds 2
     $state = Get-PluginState

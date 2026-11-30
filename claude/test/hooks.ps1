@@ -272,11 +272,15 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     # Cast: what a cmdlet returns is wrapped, and the writer cannot read through the wrapper.
     $payload['transcript_path'] = [string](Join-Path $tree 'e.jsonl')
     $payload['last_assistant_message'] = [string]::new([char]'x', 1100000)
+    Write-Text $log ''
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $run = Invoke-FunesTestProgram (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\$($hook['command'])") $arguments ($script:FunesJson.Serialize($payload))
     if ($run.Code -ne 0) { Fail "the hook exited $($run.Code): $($run.Out)" }
     if ($clock.Elapsed.TotalSeconds -gt 10) { Fail "the hook took $($clock.Elapsed.TotalSeconds) s to return" }
     Wait-File "$spool\e.funes.jsonl" 'the detached worker never converted the session the hook named'
+    # The worker's console is hidden: funes, started from it, reads no terminal.
+    for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
+    Assert-Asked @($index) 'from the detached worker'
 } finally {
     # A worker still running holds its files. What it leaves, the temporary directory keeps.
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
