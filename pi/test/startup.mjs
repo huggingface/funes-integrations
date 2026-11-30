@@ -228,8 +228,7 @@ for (const [who, file] of [["funes mcp", join(local.root, "agent")], ["the worke
 if (local.log !== "funes-index.mjs\nsession.funes.jsonl\n") {
   throw new Error(`local memory: expected the index worker to find the seeded session, got:\n${local.log}`);
 }
-// The worker runs where its runtime reads no configuration of the project's: in its own directory,
-// or on Windows, which deletes no directory a process runs in, in the temporary one.
+// The worker runs in its own directory, or on Windows in the temporary one.
 const cwd = realpathSync.native(readFileSync(join(local.root, "worker.log.cwd"), "utf8"));
 const want = realpathSync.native(WINDOWS ? tmpdir() : join(local.ext, "scripts"));
 if (WINDOWS ? cwd.toLowerCase() !== want.toLowerCase() : cwd !== want) throw new Error(`the worker ran in ${cwd}, not ${want}`);

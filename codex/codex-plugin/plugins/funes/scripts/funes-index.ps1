@@ -240,8 +240,8 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
 # on the conversion or the embedder. The payload carries the last assistant message, which can
 # outgrow a command line. Started through the shell, the worker holds none of the hook's handles,
 # so Codex sees the hook end at once, and the worker outlives Codex. It runs in the temporary
-# directory, which nothing removes: Windows deletes no directory a process runs in. A failed launch
-# is logged: it is not worth failing the turn over.
+# directory, as Windows deletes no directory a process runs in. A failed launch is logged: it is
+# not worth failing the turn over.
 function Start-FunesWorker([string]$mode) {
     try {
         $payload = Join-Path ([IO.Path]::GetTempPath()) ('funes-payload.' + [IO.Path]::GetRandomFileName())

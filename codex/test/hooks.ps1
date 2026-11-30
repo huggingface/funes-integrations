@@ -292,7 +292,6 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     Wait-File "$spool\rollout-e.funes.jsonl" 'the detached worker never converted the rollout the hook named'
     for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
     Assert-Asked @($index) 'from the detached worker'
-    # Windows deletes no directory a process runs in, and removing funes deletes the data directory.
     $cwd = Read-Text "$log.cwd"
     if ($cwd -ne [IO.Path]::GetTempPath().TrimEnd('\')) { Fail "the worker ran in $cwd, not the temporary directory" }
     # Trusting the hooks pins a hash of the plugin's contents: no run wrote into it.

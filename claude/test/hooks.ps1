@@ -280,7 +280,6 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     Wait-File "$spool\e.funes.jsonl" 'the detached worker never converted the session the hook named'
     for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
     Assert-Asked @($index) 'from the detached worker'
-    # Windows deletes no directory a process runs in, and removing funes deletes the plugin's.
     $cwd = Read-Text "$log.cwd"
     if ($cwd -ne [IO.Path]::GetTempPath().TrimEnd('\')) { Fail "the worker ran in $cwd, not the temporary directory" }
 } finally {

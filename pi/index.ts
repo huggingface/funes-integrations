@@ -229,9 +229,9 @@ function workerEnv(): Record<string, string | undefined> {
 // Run the automation detached and forget it: no failure of its is worth disturbing the session with.
 // It runs on the JS runtime pi runs on, so it needs no shell on any platform, and in its own
 // directory, so that runtime reads no configuration of the project's. Windows deletes no directory a
-// process runs in, so there it runs in the user's temporary directory instead, and funes can still
-// remove the extension. Elsewhere that directory can be shared, and Bun reads the bunfig.toml it
-// finds where it runs. A Bun-compiled pi is that runtime once BUN_BE_BUN turns it back into Bun.
+// process runs in, so there it runs in the user's temporary directory (elsewhere a shared one, where
+// Bun would read a planted bunfig.toml). A Bun-compiled pi is that runtime once BUN_BE_BUN turns it
+// back into Bun.
 // Deno runs a script only with `run` and the permissions to do its work.
 function runWorker(...args: string[]) {
   if (!SPOOL || !existsSync(WORKER)) return;
