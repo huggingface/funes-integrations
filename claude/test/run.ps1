@@ -1,5 +1,5 @@
-# Every test of the claude bundle on Windows, as run.sh is elsewhere: the converter, then
-# `setup.ps1` and the hook worker, each run as funes and Claude Code run them, against fakes.
+# Every Windows test of the claude bundle: the converter, then `setup.ps1` and the hook worker, each
+# run as funes and Claude Code run them, against fakes.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File claude/test/run.ps1
 

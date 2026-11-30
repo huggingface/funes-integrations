@@ -1,23 +1,20 @@
-# Claude Code's per-turn capture on Windows, run by Windows PowerShell 5.1, as funes-index.sh is on
-# Linux and macOS: convert the transcript that just changed into funes's spool, then any other
-# changed since the last run, then advance the index over it. Fired by Stop and by SubagentStop,
-# whose payloads arrive on stdin, and, as `funes-index.ps1 --publish`, by the session boundaries,
-# where the same conversion runs first and the publish follows it, so the last turn is in the spool
-# before it is indexed and pushed. With a memory bound, a turn pushes as well, once the last push
-# is `$PushEvery` minutes old.
+# Claude Code's per-turn capture: convert the transcript that just changed into funes's spool, then
+# any other changed since the last run, then advance the index over it. Fired by Stop and by
+# SubagentStop, whose payloads arrive on stdin, and, as `funes-index.ps1 --publish`, by the session
+# boundaries, where the same conversion runs first and the publish follows it. With a memory bound,
+# a turn pushes as well, once the last push is `$PushEvery` minutes old.
 #
 #   funes-index.ps1 [--publish]                       the hook
 #   funes-index.ps1 --worker <payload> [--publish]    the worker it leaves behind
 #
-# The hook copies the payload into a file and returns, so a turn never waits on the conversion or
-# on the embedder; the worker it starts does both. Started through the shell, the worker holds none
-# of the hook's handles, so Claude Code sees the hook end at once, and it outlives Claude Code.
+# The hook copies the payload into a file and returns, so a turn never waits on the conversion or on
+# the embedder. Started through the shell, the worker holds none of the hook's handles, so Claude
+# Code sees the hook end at once, and the worker outlives Claude Code.
 #
 # No locking: `funes` serializes local-memory writes itself. A run that loses the lock exits
 # non-zero, is logged, and the next turn re-sweeps the same content: indexing is idempotent.
 #
-# The file is ASCII: Windows PowerShell reads a script without a byte-order mark in the system code
-# page.
+# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $Here = $PSScriptRoot
 $Log = Join-Path $Here 'funes-sync.log'
@@ -156,7 +153,7 @@ function Test-FunesSamePath([string]$a, [string]$b) {
 }
 
 # The files under `$root` whose name `$keep` accepts, written after `$since` when it is given. A
-# directory link is not followed, as `find` follows none.
+# directory link is not followed.
 function Get-FunesFiles([string]$root, [scriptblock]$keep, $since) {
     $found = [System.Collections.Generic.List[string]]::new()
     $dirs = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
@@ -236,10 +233,10 @@ function Invoke-FunesPush([string]$memory) {
     else { Write-FunesLog "push: FAILED (exit $rc)" }
 }
 
-# The boundary's second half: land the turns in the memory, waiting out a per-turn worker that may
-# still hold its lock, then push them to the memory `setup add` recorded beside this script. A push
-# after an index that never went through misses the last turns, so it leaves the `pushed` stamp as
-# it was, and the next turn that indexes pushes them.
+# The boundary's second half: index the turns into the memory, waiting out a per-turn worker that
+# may still hold its lock, then push them to the memory `setup add` recorded beside this script. A
+# push after an index that never went through misses the last turns, so it leaves the `pushed`
+# stamp as it was, and the next turn that indexes pushes them.
 function Invoke-FunesPublish {
     $indexed = $false
     for ($attempt = 1; $attempt -le 5; $attempt++) {
@@ -278,9 +275,9 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
             return
         }
 
-        # SubagentStop carries the sub-agent's own transcript in its own field; the session's is
-        # still `transcript_path`. A reported bug fires the event for internal calls whose file
-        # never exists, which Convert-ClaudeOne skips.
+        # SubagentStop carries the sub-agent's own transcript in its own field, and the session's
+        # in `transcript_path`. A reported bug fires the event for internal calls whose file never
+        # exists, which Convert-ClaudeOne skips.
         $named = ''
         try {
             $hookEvent = ConvertFrom-FunesJson ((Read-FunesText $payload))

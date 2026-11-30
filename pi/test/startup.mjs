@@ -28,7 +28,7 @@ function scratch(prefix) {
   roots.push(root);
   return root;
 }
-// A stand-in still running on Windows holds its files; what it leaves, the temporary directory
+// A stand-in still running on Windows holds its files. What it leaves, the temporary directory
 // keeps.
 process.on("exit", () => {
   for (const root of roots) {
@@ -154,7 +154,7 @@ async function workerLog(log, what) {
   return readFileSync(log, "utf8");
 }
 
-// One tool, with a reply to a call; with `agent`, the origin it was started with goes into the file
+// One tool, with a reply to a call. With `agent`, the origin it was started with goes into the file
 // `agent` beside it. A different body can fail during the handshake.
 function mcpServer({ agent = false } = {}) {
   return `

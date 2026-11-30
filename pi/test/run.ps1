@@ -1,6 +1,5 @@
-# Every test of the pi bundle on Windows, as run.sh is elsewhere: the converter, the extension's
-# startup and the automation worker, on the JS runtime pi runs on, then `setup.ps1`, run as funes
-# runs it.
+# Every Windows test of the pi bundle: the converter, the extension's startup and the automation
+# worker, on the JS runtime pi runs on, then `setup.ps1`, run as funes runs it.
 #
 # The converter's acceptance test: a real pi session, trimmed and secret-scanned, and the turns file
 # it must produce. `expected.funes.jsonl` is what funes's own pi parser emitted while it had one, so
@@ -33,7 +32,8 @@ try {
     Invoke-Test "converter's stamp" $node @((Join-Path $Here 'same-second.mjs'), (Join-Path $out 'session.funes.jsonl'), (Join-Path $Here 'session.jsonl'))
     Write-Output 'pi converter: ok'
 
-    # The session pi is writing, converted as it grows: what a whole conversion writes, at every step.
+    # The session pi is writing, converted as it grows: what a whole conversion writes, at every
+    # step.
     Invoke-Test 'converter, live' $node @((Join-Path $Here 'live.mjs'), (Join-Path $out 'live'))
     Write-Output 'pi converter, live: ok'
 

@@ -1,7 +1,7 @@
-# hooks.sh, for funes-index.ps1: the per-turn hook converts the transcript its payload names, then
-# every transcript changed since the hook last ran (the sessions whose own hook never fired), and a
-# boundary converts before it publishes. Drives the worker half against a fake Claude home, with a
-# `funes` that only records what it is asked, so the conversion alone is under test.
+# The per-turn hook converts the transcript its payload names, then every transcript changed since
+# the hook last ran (the sessions whose own hook never fired), and a boundary converts before it
+# publishes. Drives the worker half against a fake Claude home, with a `funes` that only records
+# what it is asked, so the conversion alone is under test.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File claude/test/hooks.ps1
 
@@ -55,9 +55,9 @@ try {
     $fixture = Read-Text (Join-Path $Bundle 'claude-plugin\funes\test\session.jsonl')
 
     # The converter, wrapped so a test can act on one transcript as the hook converts it:
-    # - `$ctl\<stem>.fail` fails its conversion;
+    # - `$ctl\<stem>.fail` fails its conversion.
     # - `$ctl\<stem>.hold` holds its conversion until the file is removed, and `<stem>.held` says it
-    #   started;
+    #   started.
     # - the lines of `$ctl\<stem>.late` are appended to the transcript once its conversion is done,
     #   as Claude Code writes a sub-agent's last turns after its SubagentStop fired.
     $ctl = Join-Path $tmp 'ctl'
@@ -141,7 +141,7 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     if (Test-File "$spool\journal.funes.jsonl") { Fail "a workflow's journal was converted" }
     if (-not (Test-File (Join-Path $scripts 'converted'))) { Fail 'the sweep left no mark' }
 
-    # A third, written after that run; the second, drained by funes meanwhile, is not re-emitted.
+    # A third, written after that run. The second, drained by funes meanwhile, is not re-emitted.
     Wait-Tick
     New-Transcript 'c.jsonl'
     Remove-Item -LiteralPath "$spool\b.funes.jsonl"
@@ -278,7 +278,7 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     if ($clock.Elapsed.TotalSeconds -gt 10) { Fail "the hook took $($clock.Elapsed.TotalSeconds) s to return" }
     Wait-File "$spool\e.funes.jsonl" 'the detached worker never converted the session the hook named'
 } finally {
-    # A worker still running holds its files; what it leaves, the temporary directory keeps.
+    # A worker still running holds its files. What it leaves, the temporary directory keeps.
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Output 'claude hooks: ok'

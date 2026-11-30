@@ -1,12 +1,10 @@
-# Convert a Claude Code transcript into a funes turns file (docs/funes-jsonl.md): `convert` for
-# Windows, run by Windows PowerShell 5.1, which every Windows has, where `convert` needs sh and jq.
-# The two make the same turns, byte for byte, which the same fixtures check.
+# Convert a Claude Code transcript into a funes turns file (docs/funes-jsonl.md).
 #
 #   convert.ps1 [--indexed <rows>] <transcript.jsonl> [out.funes.jsonl]
 #
 # The transcript is ~/.claude/projects/<workdir>/<uuid>.jsonl, or a sub-agent's
-# <uuid>/subagents/agent-<hash>.jsonl. Without an output path the turns go to stdout; with one
-# they are written through a temporary file and renamed, so a reader never sees a partial file.
+# <uuid>/subagents/agent-<hash>.jsonl. Without an output path the turns go to stdout. With one they
+# are written through a temporary file and renamed, so a reader never sees a partial file.
 #
 # The session id is the transcript's file stem and the harness facet is the bundle id. `<rows>` is
 # what the memory holds, as `<session id> <stamp of its last indexed turn> <turn count>` lines, or
@@ -15,15 +13,13 @@
 # A turn's role says who wrote it: `user` the human (an answered question box included), `assistant`
 # the model, `tool` the output of a call, and `system` Claude Code itself.
 #
-# Dot-sourced, the script only defines its functions, so setup.ps1 and the hook convert many
-# transcripts in one process. The file is ASCII: Windows PowerShell reads a script without a
-# byte-order mark in the system code page.
+# Dot-sourced, the script only defines its functions. It is ASCII: Windows PowerShell reads a script
+# without a byte-order mark in the system code page.
 
 Add-Type -AssemblyName System.Web.Extensions
 
-# .NET Framework's JSON reader and writer, which Windows PowerShell runs on. It keeps the case and
-# the order of an object's keys. Collections it writes are made with ::new(): New-Object wraps what
-# it makes, and the writer cannot read through the wrapper.
+# .NET Framework's JSON reader and writer keep the case and the order of an object's keys. What the
+# writer writes is made with ::new(), as it cannot read through the wrapper New-Object adds.
 $script:FunesJson = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
 $script:FunesJson.MaxJsonLength = [int]::MaxValue
 $script:FunesJson.RecursionLimit = 100000
@@ -35,10 +31,9 @@ $script:FunesUtf8 = [System.Text.UTF8Encoding]::new($false)
 # the same string, which the reader takes for text.
 $script:FunesDateSlash = [regex]::new('(?<!\\)(?<b>(?:\\\\)*)\\/')
 
-# The reader takes an object's `__type` key for the name of a .NET type to make, and fails on the
-# line; the writer moves such a key to the front of its object. So the name is read as a stand-in,
-# a string no transcript holds, and the writer's output gets the name back. JSON may spell any of
-# its characters as an escape, hex digits in either case, and every such spelling is the name.
+# The reader takes a `__type` key for a .NET type to make and throws, and the writer moves the key
+# to the front of its object. So the key, in any of its JSON spellings, is read as a stand-in that
+# the writer's output turns back into `__type`.
 $script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"' + (@(foreach ($c in [char[]]'__type') {
                 $hex = '{0:x4}' -f [int]$c
                 '(?:' + $c + '|\\u' + (@(foreach ($d in [char[]]$hex) { if ($d -match '[a-f]') { "[$d$([char]::ToUpperInvariant($d))]" } else { $d } }) -join '') + ')'
@@ -46,21 +41,20 @@ $script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"' + (@(foreach ($c in [
 $script:FunesTypeStandIn = '"__type' + [char]0xE000 + '"'
 $script:FunesEscape = [string][char]92 + 'u'
 
-# The writer escapes, besides what JSON must, & ' < > and U+0085, U+2028 and U+2029, which jq and
-# serde_json write as they are: each comes back. jq escapes DEL where serde_json, which serialized
-# the rows funes already holds, leaves it literal: a turns file is written as jq writes it, and the
-# input of a call, whose serialization is itself the indexed text, as serde_json does.
+# The writer escapes & ' < > and U+0085, U+2028 and U+2029, which a turns file keeps as they are.
+# DEL is escaped in a turns file, and kept literal in the input of a call, whose serialization is
+# itself the indexed text, as it is in the rows funes already holds.
 $script:FunesUnescapes = foreach ($c in 0x26, 0x27, 0x3c, 0x3e, 0x85, 0x2028, 0x2029) {
     , @([regex]::new('(?<!\\)((?:\\\\)*)\\u' + ('{0:x4}' -f $c)), ('${1}' + [char]$c))
 }
 $script:FunesDel = [string][char]0x7f
 $script:FunesDelEscaped = '\u' + '007f'
 
-# A block whose text is only whitespace is dropped; the set is Unicode White_Space.
+# A block whose text is only whitespace is dropped. The set is Unicode White_Space.
 $script:FunesNonBlank = [regex]::new('[^\t\n\x0b\f\r \x85\xa0' + [char]0x1680 + [char]0x2000 + '-' + [char]0x200a +
     [char]0x2028 + [char]0x2029 + [char]0x202f + [char]0x205f + [char]0x3000 + ']')
 
-# A value as compact JSON, as jq writes it, or as serde_json does with `$serde`.
+# A value as compact JSON, its DEL kept literal with `$serde`.
 function ConvertTo-FunesJson($v, [bool]$serde = $false) {
     $s = $script:FunesJson.Serialize($v)
     if ($s.IndexOf('\u', [StringComparison]::Ordinal) -ge 0) {
@@ -75,8 +69,7 @@ function ConvertTo-FunesJson($v, [bool]$serde = $false) {
     return $s
 }
 
-# A JSON text as the value it spells: dictionaries, object arrays, strings, numbers, booleans.
-# Throws when it is not JSON.
+# Throws when the text is not JSON.
 function ConvertFrom-FunesJson([string]$text) {
     if ($text.Contains('__type') -or $text.Contains($script:FunesEscape)) { $text = $script:FunesTypeName.Replace($text, '${1}' + $script:FunesTypeStandIn) }
     if ($text.Contains('\/Date(')) { $text = $script:FunesDateSlash.Replace($text, '${b}/') }
@@ -134,9 +127,9 @@ function Write-FunesTurns([string]$out, $lines, [string]$src) {
     }
 }
 
-# `$tmp` into the place of `$out` in one step, as a rename does elsewhere: whoever reads `$out` finds
-# the old turns or the new, never neither. Whether there is a file to replace can change between the
-# look and the move, as another converter writes it or funes drains it, so the move is tried again.
+# `$tmp` into the place of `$out` in one step: whoever reads `$out` finds the old turns or the new,
+# never neither. Another converter or funes draining the spool can change whether `$out` exists
+# between the look and the move, so the move is tried again.
 function Move-FunesTurns([string]$tmp, [string]$out) {
     for ($attempt = 1; ; $attempt++) {
         try {
@@ -338,11 +331,12 @@ function ConvertFrom-ClaudeTranscript([string]$text, [string]$sid, [string]$harn
     }
 
     # A session the memory holds without its queued messages keeps that numbering, and never takes
-    # them. Its row says so: the n-th turn counted without them carries the stamp of its last indexed
-    # turn, where a session indexed with them has it on the n-th counted with them. With none before
-    # that turn the two counts agree, and the session takes them. The count without them is read
-    # first, so when both name a turn carrying the stamp, the session is one indexed without them. A
-    # row with no stamp (funes before 1.9.0), or one neither count matches, leaves them out too.
+    # them. Its row says so: the n-th turn counted without them carries the stamp of its last
+    # indexed turn, where a session indexed with them has it on the n-th counted with them. With
+    # none before that turn the two counts agree, and the session takes them. The count without them
+    # is read first, so when both name a turn carrying the stamp, the session is one indexed without
+    # them. A row with no stamp (funes before 1.9.0), or one neither count matches, leaves them out
+    # too.
     $without = [System.Collections.Generic.List[int]]::new()
     for ($i = 0; $i -lt $all.Count; $i++) { if (-not $queued[$i]) { $without.Add($i) } }
     $row = $null

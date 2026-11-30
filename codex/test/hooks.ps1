@@ -1,7 +1,7 @@
-# hooks.sh, for funes-index.ps1: the per-turn hook converts the rollout its payload names, then
-# every rollout changed since the hook last ran (the sessions whose own hook never fired), and a
-# boundary converts before it publishes. Drives the worker half against a fake Codex home, with a
-# `funes` that only records what it is asked, so the conversion alone is under test.
+# The per-turn hook converts the rollout its payload names, then every rollout changed since the
+# hook last ran (the sessions whose own hook never fired), and a boundary converts before it
+# publishes. Drives the worker half against a fake Codex home, with a `funes` that only records what
+# it is asked, so the conversion alone is under test.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File codex/test/hooks.ps1
 
@@ -60,9 +60,9 @@ try {
     $fixture = Read-Text (Join-Path $Bundle 'codex-plugin\plugins\funes\test\session.jsonl')
 
     # The converter, wrapped so a test can act on one rollout as the hook converts it:
-    # - `$ctl\<stem>.fail` fails its conversion;
+    # - `$ctl\<stem>.fail` fails its conversion.
     # - `$ctl\<stem>.hold` holds its conversion until the file is removed, and `<stem>.held` says it
-    #   started;
+    #   started.
     # - the lines of `$ctl\<stem>.late` are appended to the rollout once its conversion is done, as
     #   a session writes on while the hook reads.
     $ctl = Join-Path $tmp 'ctl'
@@ -149,7 +149,7 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     if (-not (Test-File "$spool\rollout-b.funes.jsonl")) { Fail 'the rollout whose hook never fired was not converted' }
     if (-not (Test-File (Join-Path $data 'converted'))) { Fail 'the sweep left no mark' }
 
-    # A third, written after that run; the second, drained by funes meanwhile, is not re-emitted.
+    # A third, written after that run. The second, drained by funes meanwhile, is not re-emitted.
     Wait-Tick
     New-Rollout 'rollout-c.jsonl'
     Remove-Item -LiteralPath "$spool\rollout-b.funes.jsonl"
@@ -272,9 +272,10 @@ function Convert-CodexRollout([string]$src, [string]$out) {
         Fail 'a run Codex named no directory to left its mark elsewhere'
     }
 
-    # The foreground half, as Codex runs the hook on Windows: the hook's commandWindows, the plugin's
-    # root put in, through PowerShell, with the payload on stdin carrying an assistant message larger
-    # than any command line could. It hands the payload to a detached worker and returns at once.
+    # The foreground half, as Codex runs the hook on Windows: the hook's commandWindows, the
+    # plugin's root put in, through PowerShell, with the payload on stdin carrying an assistant
+    # message larger than any command line could. It hands the payload to a detached worker and
+    # returns at once.
     Wait-Tick
     New-Rollout 'rollout-e.jsonl'
     $hooks = $script:FunesJson.DeserializeObject((Read-Text (Join-Path $Bundle 'hooks-local.json')))
@@ -296,7 +297,7 @@ function Convert-CodexRollout([string]$src, [string]$out) {
         Fail "a run wrote into the plugin:`n$($changed -join "`n")"
     }
 } finally {
-    # A worker still running holds its files; what it leaves, the temporary directory keeps.
+    # A worker still running holds its files. What it leaves, the temporary directory keeps.
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Output 'codex hooks: ok'

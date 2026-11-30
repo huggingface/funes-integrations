@@ -57,7 +57,7 @@ Your memory and Claude Code's own transcripts are untouched.
 - `funes` on `PATH` (set `FUNES_BIN` to override the binary path).
 - `claude` on `PATH`; without it the files are installed and the commands to register them printed.
 - On macOS and Linux, a stock `jq`, 1.6 or newer: the converter is jq, and there is nothing to
-  capture without it. macOS 15 and newer ship one; elsewhere `apt install jq`, `dnf install jq`,
+  capture without it. macOS 15 and newer ship one. Elsewhere, `apt install jq`, `dnf install jq`,
   `apk add jq`. `funes add claude` checks that the jq on PATH converts a transcript the way funes
   reads it before it installs anything.
 - On Windows, Claude Code 2.1.139 or newer, whose command hooks take `args`: the hooks name

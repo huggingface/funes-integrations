@@ -14,7 +14,7 @@
 // Install:  funes add pi   — or, from a funes checkout, `pi install
 // ./integrations/pi`, or `pi -e ./integrations/pi` for a single run.
 //
-// `funes` is found as funes-bin.mjs says; set FUNES_BIN to override the binary. FUNES_BIN and
+// `funes` is found as funes-bin.mjs says, FUNES_BIN first. FUNES_BIN and
 // FUNES_MEMORY are generic environment overrides funes honors; a host that embeds
 // funes sets them from the outside. (agentcap's funes example is one such host —
 // that example depends on funes, not the reverse: it puts its own `funes` on PATH
@@ -214,7 +214,7 @@ class FunesMcp {
 const funes = new FunesMcp();
 
 // The automation beside this extension: the index per turn, the publish at a boundary. It serves
-// the spool `funes add pi` recorded; a run from a checkout has none, and starts nothing.
+// the spool `funes add pi` recorded. A run from a checkout has none, and starts nothing.
 const WORKER = join(HERE, "scripts", "funes-index.mjs");
 
 // The worker's environment: funes's, naming the funes found here.

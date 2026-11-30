@@ -1,8 +1,8 @@
-# setup.sh, for setup.ps1: `setup.ps1 add` installs the skill and hooks plugin, leaves the memory
-# in a file beside its script, and registers both surfaces with Claude; `setup.ps1 remove` takes
-# them back, a pre-registry install with them, and never the memory. Run as funes runs it: by
-# Windows PowerShell, from the bundle's place in the registry, with the contract's environment,
-# against a `claude` that only records what it is asked.
+# `setup.ps1 add` installs the skill and hooks plugin, leaves the memory in a file beside its
+# script, and registers the MCP server and the plugin with Claude. `setup.ps1 remove` takes them
+# back, and never the memory. Run as funes runs it: by Windows PowerShell, from the bundle's place
+# in the registry, with the contract's environment, against a `claude` that only records what it is
+# asked.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File claude/test/setup.ps1
 
@@ -110,7 +110,8 @@ try {
     if ((Read-Text $log) -cne $expected) { Fail "claude was asked:`n$(Read-Text $log)" }
 
     # A re-run reads the transcripts written since the mark alone, and converts each unless its last
-    # turn is one the local memory holds. With no `funes` to ask, as above, everything was converted.
+    # turn is one the local memory holds. With no `funes` to ask, as above, everything was
+    # converted.
     New-FunesFake $bin @('funes')
     $pages = Join-Path $tmp 'pages'
     [void][IO.Directory]::CreateDirectory($pages)
@@ -172,9 +173,9 @@ try {
     if (@(Get-ChildItem -LiteralPath $scripts | Where-Object { $_.Name -like 'converted.*' }).Count) { Fail 'the walk left its stamp behind' }
     Remove-Item -LiteralPath $unreadable
 
-    # A funes before 1.9.0 opens a row on its day alone, with no stamp to tell how a session it lists
-    # was numbered: that session is converted without the messages typed while Claude was working
-    # (the fixture's last two turns), and one it does not list with them.
+    # A funes before 1.9.0 opens a row on its day alone, with no stamp to tell how a session it
+    # lists was numbered: that session is converted without the messages typed while Claude was
+    # working (the fixture's last two turns), and one it does not list with them.
     function Set-DayListing([string]$session) {
         Write-Text (Join-Path $pages '0') ("[$($first.Substring(0, 10))] claude /Users/me/repo 5 turns $session`n  the ask it opened with`n---`n1 sessions`n")
     }

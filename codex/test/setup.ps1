@@ -1,8 +1,7 @@
-# setup.sh, for setup.ps1: `setup.ps1 add` installs the plugin carrying the skill and the hooks,
-# leaves the memory in a file beside its script, and registers the MCP server with Codex;
-# `setup.ps1 remove` takes the registrations back. Run as funes runs it: by Windows PowerShell,
-# from the bundle's place in the registry, with the contract's environment, against a `codex` that
-# only records what it is asked.
+# `setup.ps1 add` installs the plugin carrying the skill and the hooks, leaves the memory in a file
+# beside its script, and registers the MCP server with Codex. `setup.ps1 remove` takes the
+# registrations back. Run as funes runs it: by Windows PowerShell, from the bundle's place in the
+# registry, with the contract's environment, against a `codex` that only records what it is asked.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File codex/test/setup.ps1
 
@@ -43,7 +42,7 @@ try {
     $env:FUNES_HOME = "$userHome\.funes".Replace('\', '/')
     $env:FUNES_AGENT_ID = 'codex'
     Remove-Item Env:FUNES_TEST_PAGES -ErrorAction SilentlyContinue
-    # Codex answers for its own home; the default lands in the fake one.
+    # Codex answers for its own home, which defaults to one under the fake home.
     Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue
 
     $installed = Join-Path $userHome '.funes\agents\codex'
@@ -88,8 +87,8 @@ try {
     if (-not (Test-File (Join-Path $plugin '.codex-plugin\plugin.json'))) { Fail 'no plugin manifest' }
     # The skill Codex lists before loading any tool rides in the plugin.
     if (-not (Read-Text (Join-Path $plugin 'skills\funes\SKILL.md')).Contains('name: funes')) { Fail 'no skill in the plugin' }
-    # Windows PowerShell runs the plugin's own script per turn, and the same script publishes at both
-    # boundaries.
+    # Windows PowerShell runs the plugin's own script per turn, and the same script publishes at
+    # both boundaries.
     $run = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${PLUGIN_ROOT}/scripts/funes-index.ps1"'
     foreach ($case in @(@('Stop', $run), @('SessionStart', "$run --publish"), @('SessionEnd', "$run --publish"))) {
         if ((Get-Hook $case[0]) -cne $case[1]) { Fail "$($case[0]): $(Read-Text $hooks)" }
@@ -112,7 +111,8 @@ try {
     if ((Read-Text $log) -cne $expected) { Fail "codex was asked:`n$(Read-Text $log)" }
 
     # A re-run reads the rollouts written since the mark alone, and converts each unless its last
-    # turn is one the local memory holds. With no `funes` to ask, as above, everything was converted.
+    # turn is one the local memory holds. With no `funes` to ask, as above, everything was
+    # converted.
     New-FunesFake $bin @('funes')
     $pages = Join-Path $tmp 'pages'
     [void][IO.Directory]::CreateDirectory($pages)

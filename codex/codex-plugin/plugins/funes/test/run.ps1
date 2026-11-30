@@ -1,5 +1,5 @@
-# The converter's acceptance test on Windows: what run.sh checks of `convert`, checked of
-# convert.ps1 against the same fixtures, so the two converters make the same turns byte for byte.
+# The converter's acceptance test: real rollouts, trimmed and secret-scanned, and the turns files
+# they must produce, byte for byte.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <plugin>/test/run.ps1
 
@@ -65,7 +65,7 @@ try {
     }
 
     # Objects keyed `__type`, which .NET's JSON reader takes for the name of a type to make and its
-    # writer moves to the front: every turn kept, keys in their order, as `convert` writes them.
+    # writer moves to the front: every turn kept, keys in their order.
     $reserved = Join-Path $out 'reserved.funes.jsonl'
     [void](Invoke-Convert @((Join-Path $Here 'reserved.jsonl'), $reserved))
     $want = [IO.File]::ReadAllText((Join-Path $Here 'reserved.funes.jsonl'))

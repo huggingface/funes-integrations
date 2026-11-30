@@ -1,7 +1,7 @@
-# setup.sh, for setup.ps1: `setup.ps1 add` registers the bundle with pi as an extension and leaves
-# the memory in the file index.ts reads; `setup.ps1 remove` unregisters it. Run as funes runs it: by
-# Windows PowerShell, from the bundle's place in the registry, with the contract's environment,
-# against a `pi` that only records what it is asked.
+# `setup.ps1 add` registers the bundle with pi as an extension and leaves the memory in the file
+# index.ts reads. `setup.ps1 remove` unregisters it. Run as funes runs it: by Windows PowerShell,
+# from the bundle's place in the registry, with the contract's environment, against a `pi` that only
+# records what it is asked.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File pi/test/setup.ps1
 
@@ -71,8 +71,9 @@ try {
     $expected = "--version`ninstall $dir`n"
     if ((Read-Text $log) -cne $expected) { Fail "pi was asked:`n$(Read-Text $log)" }
 
-    # Re-running binds the local memory: the file index.ts reads is gone, not left stale. And with no
-    # JS runtime to seed with, the history is left for the extension to convert at its next start.
+    # Re-running binds the local memory: the file index.ts reads is gone, not left stale. And with
+    # no JS runtime to seed with, the history is left for the extension to convert at its next
+    # start.
     $env:PATH = Get-FunesTestPath $bin
     Remove-Item -LiteralPath "$spool/session.funes.jsonl"
     $out = Invoke-Setup @('add')

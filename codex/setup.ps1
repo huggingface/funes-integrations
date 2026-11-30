@@ -1,14 +1,10 @@
-# funes's Codex integration on Windows, which funes runs with Windows PowerShell 5.1, as it runs
-# `setup` on Linux and macOS: register `funes mcp` as an MCP server, and install a plugin carrying
+# funes's Codex integration: register `funes mcp` as an MCP server, and install a plugin carrying
 # the skill Codex lists before any tool is loaded and the hooks that index each turn and, with a
-# memory bound, publish at session boundaries. Codex writes its own config.toml; funes never does.
+# memory bound, publish at session boundaries. Codex writes its own config.toml. funes never does.
 #
 #   setup.ps1 add [MEMORY] | setup.ps1 remove
 #
-# Nothing is installed for it: the converter and the hooks run on Windows PowerShell too. No funes
-# before the plugin ran on Windows, so unlike `setup` this script has no earlier install to clear.
-# The file is ASCII: Windows PowerShell reads a script without a byte-order mark in the system code
-# page.
+# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $ErrorActionPreference = 'Stop'
 
@@ -21,7 +17,7 @@ $PluginId = 'funes@huggingface'
 $Marketplace = 'huggingface'
 $UserHome = $env:USERPROFILE
 if (-not $UserHome) { $UserHome = [Environment]::GetFolderPath('UserProfile') }
-# Codex answers `CODEX_HOME` itself, and its default lands in .codex under the user's home.
+# Codex answers `CODEX_HOME` itself, and defaults to .codex under the user's home.
 $CodexDir = $env:CODEX_HOME
 if (-not $CodexDir) { $CodexDir = Join-Path $UserHome '.codex' }
 # Where Codex keeps the plugin's data, `<plugin>-<marketplace>` under its home, and names to the
@@ -53,7 +49,7 @@ function Invoke-Codex([string[]]$arguments) {
     return $LASTEXITCODE
 }
 
-# The directory funes drains for this agent. funes hands us its home and our id; the hook sees
+# The directory funes drains for this agent. funes hands us its home and our id. The hook sees
 # neither, so the resolved path is written beside it.
 function Get-CodexSpool {
     $root = $env:FUNES_HOME
@@ -67,8 +63,8 @@ function Remove-CodexPath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
-# The funes funes handed this script, as the hooks are to run it: a pinned path made whole against
-# the directory funes ran in, since the hooks run elsewhere; else the name, which they look for.
+# The funes funes handed this script, as the hooks run it: a pinned path made absolute, since the
+# hooks run in another directory, or else the name they look for.
 function Get-FunesPin {
     if ($Funes -match '[\\/]' -and -not [IO.Path]::IsPathRooted($Funes)) { return [IO.Path]::GetFullPath($Funes) }
     return $Funes
@@ -137,7 +133,7 @@ function Get-CodexLastTurn([string]$src) {
 }
 
 # The files under `$root` whose name `$keep` accepts, written after `$since` when it is given. A
-# directory link is not followed, as `find` follows none.
+# directory link is not followed.
 function Get-FunesFiles([string]$root, [scriptblock]$keep, $since) {
     $found = [System.Collections.Generic.List[string]]::new()
     $dirs = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
@@ -218,8 +214,7 @@ function Invoke-CodexSeed([string]$spool) {
 }
 
 # The plugin's hooks: a static file per binding, plus the memory in a file the push hook reads. The
-# hook commands never carry the memory, so nothing has to generate JSON. Each hook carries its
-# command for Windows beside the one for Linux and macOS.
+# hook commands never carry the memory, so nothing has to generate JSON.
 function Set-CodexHooks([string]$memory) {
     if ($memory) {
         Copy-Item -LiteralPath (Join-Path $Here 'hooks-remote.json') -Destination (Join-Path $PluginDir 'hooks.json') -Force
@@ -265,8 +260,9 @@ function Add-Codex([string]$memory) {
         [Console]::Error.WriteLine("``codex plugin`` couldn't take funes's marketplace: upgrade Codex (funes's hooks ride in a plugin), then run ``funes add codex`` again.")
         exit 1
     }
-    # Installing an installed plugin re-copies the source, so refreshed hooks land without a version
-    # bump; `mcp add` overwrites an existing registration, so a re-run may change the memory.
+    # Installing an installed plugin re-copies the source, so refreshed hooks take effect without a
+    # version bump. `mcp add` overwrites an existing registration, so a re-run may change the
+    # memory.
     $rc = Invoke-Codex @('plugin', 'add', $PluginId)
     if ($rc -ne 0) { exit $rc }
     $register = @('mcp', 'add', 'funes', '--env', $McpEnv, '--', $Funes, 'mcp')
@@ -283,7 +279,7 @@ function Add-Codex([string]$memory) {
     Write-Output 'run `/hooks` in Codex to review and trust them: until then Codex skips them.'
 }
 
-# Run one `codex` removal. A registration codex has already forgotten is a success; any other
+# Run one `codex` removal. A registration codex has already forgotten is a success. Any other
 # failure keeps its diagnostics rather than claiming a partial uninstall worked.
 function Remove-CodexRegistration([string]$absent, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'

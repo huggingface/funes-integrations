@@ -1,21 +1,17 @@
-# Convert one Codex rollout into a funes turns file (docs/funes-jsonl.md): `convert` for Windows,
-# run by Windows PowerShell 5.1, which every Windows has, where `convert` needs sh and jq. The two
-# make the same turns, byte for byte, which the same fixtures check.
+# Convert one Codex rollout into a funes turns file (docs/funes-jsonl.md).
 #
 #   convert.ps1 <rollout.jsonl> [<out.funes.jsonl>]
 #
-# With no output path the turns go to stdout; with one, they are written through a temporary file
+# With no output path the turns go to stdout. With one, they are written through a temporary file
 # in the same directory and renamed, so a reader never sees a partial file.
 #
-# Dot-sourced, the script only defines its functions, so setup.ps1 and the hook convert many
-# rollouts in one process. The file is ASCII: Windows PowerShell reads a script without a
-# byte-order mark in the system code page.
+# Dot-sourced, the script only defines its functions. It is ASCII: Windows PowerShell reads a script
+# without a byte-order mark in the system code page.
 
 Add-Type -AssemblyName System.Web.Extensions
 
-# .NET Framework's JSON reader and writer, which Windows PowerShell runs on. It keeps the case and
-# the order of an object's keys. Collections it writes are made with ::new(): New-Object wraps what
-# it makes, and the writer cannot read through the wrapper.
+# .NET Framework's JSON reader and writer keep the case and the order of an object's keys. What the
+# writer writes is made with ::new(), as it cannot read through the wrapper New-Object adds.
 $script:FunesJson = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
 $script:FunesJson.MaxJsonLength = [int]::MaxValue
 $script:FunesJson.RecursionLimit = 100000
@@ -27,10 +23,9 @@ $script:FunesUtf8 = [System.Text.UTF8Encoding]::new($false)
 # the same string, which the reader takes for text.
 $script:FunesDateSlash = [regex]::new('(?<!\\)(?<b>(?:\\\\)*)\\/')
 
-# The reader takes an object's `__type` key for the name of a .NET type to make, and fails on the
-# line; the writer moves such a key to the front of its object. So the name is read as a stand-in,
-# a string no rollout holds, and the writer's output gets the name back. JSON may spell any of its
-# characters as an escape, hex digits in either case, and every such spelling is the name.
+# The reader takes a `__type` key for a .NET type to make and throws, and the writer moves the key
+# to the front of its object. So the key, in any of its JSON spellings, is read as a stand-in that
+# the writer's output turns back into `__type`.
 $script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"' + (@(foreach ($c in [char[]]'__type') {
                 $hex = '{0:x4}' -f [int]$c
                 '(?:' + $c + '|\\u' + (@(foreach ($d in [char[]]$hex) { if ($d -match '[a-f]') { "[$d$([char]::ToUpperInvariant($d))]" } else { $d } }) -join '') + ')'
@@ -38,8 +33,8 @@ $script:FunesTypeName = [regex]::new('(?<!\\)((?:\\\\)*)"' + (@(foreach ($c in [
 $script:FunesTypeStandIn = '"__type' + [char]0xE000 + '"'
 $script:FunesEscape = [string][char]92 + 'u'
 
-# The writer escapes, besides what JSON must, & ' < > and U+0085, U+2028 and U+2029, which jq
-# writes as they are: each comes back. jq escapes DEL, which the writer leaves literal.
+# The writer escapes & ' < > and U+0085, U+2028 and U+2029, which a turns file keeps as they are,
+# and leaves DEL literal, which a turns file escapes.
 $script:FunesUnescapes = foreach ($c in 0x26, 0x27, 0x3c, 0x3e, 0x85, 0x2028, 0x2029) {
     , @([regex]::new('(?<!\\)((?:\\\\)*)\\u' + ('{0:x4}' -f $c)), ('${1}' + [char]$c))
 }
@@ -54,7 +49,7 @@ $script:FunesNonBlank = [regex]::new('[^\t\n\x0b\f\r \x85\xa0' + [char]0x1680 + 
 # Codex records hook feedback as user messages: a message made entirely of hook_prompt elements.
 $script:CodexHookPrompt = [regex]::new('\A\s*<hook_prompt hook_run_id="[^"]*">[\s\S]*</hook_prompt>\s*\z')
 
-# A value as compact JSON, as jq writes it.
+# A value as compact JSON, as a turns file spells it.
 function ConvertTo-FunesJson($v) {
     $s = $script:FunesJson.Serialize($v)
     if ($s.IndexOf('\u', [StringComparison]::Ordinal) -ge 0) {
@@ -69,8 +64,7 @@ function ConvertTo-FunesJson($v) {
     return $s
 }
 
-# A JSON text as the value it spells: dictionaries, object arrays, strings, numbers, booleans.
-# Throws when it is not JSON.
+# Throws when the text is not JSON.
 function ConvertFrom-FunesJson([string]$text) {
     if ($text.Contains('__type') -or $text.Contains($script:FunesEscape)) { $text = $script:FunesTypeName.Replace($text, '${1}' + $script:FunesTypeStandIn) }
     if ($text.Contains('\/Date(')) { $text = $script:FunesDateSlash.Replace($text, '${b}/') }
@@ -128,9 +122,9 @@ function Write-FunesTurns([string]$out, $lines, [string]$src) {
     }
 }
 
-# `$tmp` into the place of `$out` in one step, as a rename does elsewhere: whoever reads `$out` finds
-# the old turns or the new, never neither. Whether there is a file to replace can change between the
-# look and the move, as another converter writes it or funes drains it, so the move is tried again.
+# `$tmp` into the place of `$out` in one step: whoever reads `$out` finds the old turns or the new,
+# never neither. Another converter or funes draining the spool can change whether `$out` exists
+# between the look and the move, so the move is tried again.
 function Move-FunesTurns([string]$tmp, [string]$out) {
     for ($attempt = 1; ; $attempt++) {
         try {
@@ -143,7 +137,7 @@ function Move-FunesTurns([string]$tmp, [string]$out) {
     }
 }
 
-# A block, its name and call id unset; a turn drops what is unset.
+# A block with its name and call id unset. A turn drops what is unset.
 function New-CodexBlock([string]$type, [string]$text) {
     $o = $script:FunesDict::new()
     $o['block_type'] = $type
@@ -198,7 +192,7 @@ function ConvertTo-CodexItem($p) {
         }
     } elseif ($pt -ceq 'function_call' -or $pt -ceq 'custom_tool_call') {
         # function_call carries its args as an "arguments" JSON string, custom_tool_call as a raw
-        # "input" string; either passes through verbatim. A present but non-string field does not
+        # "input" string. Either passes through verbatim. A present but non-string field does not
         # fall through to the other one.
         $role = 'assistant'
         $a = $null

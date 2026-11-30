@@ -48,7 +48,7 @@ newer). Those rows are kept with the mark, in the plugin's data directory. A ses
 and gone from the memory since has the whole history read again.
 
 On macOS and Linux, an install from before the plugin is cleared on sight: its skill and scripts
-go, and its entries come out of Codex's own `hooks.json` — hooks of your own in that file stay, and
+go, and its entries come out of Codex's own `hooks.json`. Hooks of your own in that file stay, and
 the file goes only once nothing is left in it. Without `jq` to do that, the file is left as it is
 and named. No such install ever ran on Windows.
 
@@ -68,10 +68,10 @@ Codex's own rollouts are untouched.
 - `codex` on `PATH`, with plugins; without it the files are installed and the commands to register
   them printed.
 - On macOS and Linux, a stock `jq`, 1.6 or newer: the converter is jq, and there is nothing to
-  capture without it. macOS 15 and newer ship one; elsewhere `apt install jq`, `dnf install jq`,
+  capture without it. macOS 15 and newer ship one. Elsewhere, `apt install jq`, `dnf install jq`,
   `apk add jq`. `funes add codex` checks that the jq on PATH converts a rollout the way funes reads
   it before it installs anything.
-- On Windows, a Codex whose hooks take `commandWindows`; an older one runs the `sh` command, which
+- On Windows, a Codex whose hooks take `commandWindows`. An older one runs the `sh` command, which
   fails there.
 - A funes memory the binary can read — local, or a live `hf://` remote (needs network + an HF
   token for a private remote). Which one is funes's to bind:

@@ -1,6 +1,7 @@
 // pi's automation: advance funes's index over this agent's spool and, at a session boundary,
 // publish it. The extension converts each turn itself, then starts this worker detached on the JS
-// runtime pi runs on, so the work needs no shell, on any platform, and nothing here waits on a hook.
+// runtime pi runs on, so the work needs no shell, on any platform, and nothing here waits on a
+// hook.
 //
 //   funes-index.mjs [MEMORY]            per turn: index and, if that went through, push to MEMORY
 //                                       once the last push is `PUSH_EVERY_MS` old

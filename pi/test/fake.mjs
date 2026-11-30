@@ -1,6 +1,6 @@
 // A stand-in for funes, for the tests that start it as a program: a JS body, run by the runtime the
 // test runs on, behind a launcher the platform runs under funes's own name. On Linux and macOS the
-// launcher is a shell script; Windows runs no script by its first line, so there it is a program,
+// launcher is a shell script. Windows runs no script by its first line, so there it is a program,
 // compiled once with the C# compiler of the .NET Framework every Windows has. Either hands the body
 // its arguments and its standard streams, and exits as it does.
 //

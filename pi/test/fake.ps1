@@ -1,16 +1,15 @@
-# The programs the Windows tests stand in for, dot-sourced by them: New-FunesFake compiles one
-# executable, with the C# compiler of the .NET Framework every Windows has, and copies it under
-# each name it is given. Windows runs no script by its first line, and what setup.ps1 and the hooks
-# start is a program, so the stand-ins are programs too. What one does goes by its name:
+# Stand-ins for the programs setup.ps1 and the hooks start: New-FunesFake compiles one executable,
+# with the C# compiler of the .NET Framework every Windows has, and copies it under each name it is
+# given. Windows runs no script by its first line, so the stand-ins are programs. What one does goes
+# by its name:
 #
 #   funes  with FUNES_TEST_PAGES set, `funes sessions --memory local ... --offset N` prints the file
-#          N there; otherwise it appends `<HF_HUB_USER_AGENT_ORIGIN>: <arguments>` to
+#          N there. Otherwise it appends `<HF_HUB_USER_AGENT_ORIGIN>: <arguments>` to
 #          FUNES_TEST_CLI_LOG, and an index exits 75, as funes does when the memory is busy, while
 #          `<log>.busy` exists
 #   other  appends its arguments to FUNES_TEST_CLI_LOG
 #
-# The file is ASCII: Windows PowerShell reads a script without a byte-order mark in the system code
-# page.
+# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $FunesFakeSource = @'
 using System;
@@ -96,8 +95,8 @@ function Invoke-FunesTestScript([string]$script, [string[]]$arguments, [string]$
     Invoke-FunesTestProgram $powershell (@('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script) + $arguments) $stdin
 }
 
-# The PATH a test runs under: its stand-ins, and Windows' own directories, where Windows PowerShell
-# is; nothing a developer installed.
+# The PATH a test runs under: its stand-ins and Windows' own directories, where Windows PowerShell
+# is, and nothing a developer installed.
 function Get-FunesTestPath([string]$bin) {
     $system = Join-Path $env:SystemRoot 'System32'
     $paths = @($system, $env:SystemRoot, (Join-Path $system 'WindowsPowerShell\v1.0'))

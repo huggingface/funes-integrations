@@ -1,5 +1,5 @@
-# Every test of the codex bundle on Windows, as run.sh is elsewhere: the converter, then
-# `setup.ps1` and the hook worker, each run as funes and Codex run them, against fakes.
+# Every Windows test of the codex bundle: the converter, then `setup.ps1` and the hook worker, each
+# run as funes and Codex run them, against fakes.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File codex/test/run.ps1
 

@@ -1,14 +1,10 @@
-# funes's Claude Code integration on Windows, which funes runs with Windows PowerShell 5.1, as it
-# runs `setup` on Linux and macOS: register `funes mcp` as a user-scoped MCP server, and install a
+# funes's Claude Code integration: register `funes mcp` as a user-scoped MCP server, and install a
 # plugin with a memory skill and hooks that index each turn and, with a memory bound, publish at
 # session boundaries. funes never edits the user's settings.json.
 #
 #   setup.ps1 add [MEMORY] | setup.ps1 remove
 #
-# Nothing is installed for it: the converter and the hooks run on Windows PowerShell too. No funes
-# before the registry ran on Windows, so unlike `setup` this script has no earlier install to clear.
-# The file is ASCII: Windows PowerShell reads a script without a byte-order mark in the system code
-# page.
+# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $ErrorActionPreference = 'Stop'
 
@@ -51,7 +47,7 @@ function Invoke-ClaudeQuietly([string[]]$arguments) {
     & claude @arguments *> $null
 }
 
-# The directory funes drains for this agent. funes hands us its home and our id; the hook sees
+# The directory funes drains for this agent. funes hands us its home and our id. The hook sees
 # neither, so the resolved path is written beside it.
 function Get-ClaudeSpool {
     $root = $env:FUNES_HOME
@@ -69,8 +65,8 @@ function Remove-ClaudePath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
-# The funes funes handed this script, as the hooks are to run it: a pinned path made whole against
-# the directory funes ran in, since the hooks run elsewhere; else the name, which they look for.
+# The funes funes handed this script, as the hooks run it: a pinned path made absolute, since the
+# hooks run in another directory, or else the name they look for.
 function Get-FunesPin {
     if ($Funes -match '[\\/]' -and -not [IO.Path]::IsPathRooted($Funes)) { return [IO.Path]::GetFullPath($Funes) }
     return $Funes
@@ -101,9 +97,10 @@ function Get-FunesOutput([string]$exe, [string[]]$arguments) {
     return $out
 }
 
-# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>` lines:
-# each `funes sessions` row, walked a page at a time from the offset each page names. A row with no
-# span (funes before 1.9.0) gives the session id alone. With no funes to ask, nothing is listed.
+# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>`
+# lines: each `funes sessions` row, walked a page at a time from the offset each page names. A row
+# with no span (funes before 1.9.0) gives the session id alone. With no funes to ask, nothing is
+# listed.
 function Get-ClaudeIndexed {
     $rows = [System.Collections.Generic.List[string]]::new()
     $exe = Resolve-Funes
@@ -143,7 +140,7 @@ function Get-ClaudeLastTurn([string]$src) {
 }
 
 # The files under `$root` whose name `$keep` accepts, written after `$since` when it is given. A
-# directory link is not followed, as `find` follows none.
+# directory link is not followed.
 function Get-FunesFiles([string]$root, [scriptblock]$keep, $since) {
     $found = [System.Collections.Generic.List[string]]::new()
     $dirs = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
@@ -280,7 +277,7 @@ function Add-Claude([string]$memory) {
         exit 1
     }
     # A plain install is a no-op for an installed plugin and update is version-gated, so refreshed
-    # content lands by uninstalling first.
+    # content takes effect only after an uninstall.
     Invoke-ClaudeQuietly @('plugin', 'uninstall', $PluginId)
     $rc = Invoke-Claude @('plugin', 'install', $PluginId)
     if ($rc -ne 0) { exit $rc }
@@ -300,7 +297,7 @@ function Add-Claude([string]$memory) {
     }
 }
 
-# Run one `claude` removal. A registration claude has already forgotten is a success; any other
+# Run one `claude` removal. A registration claude has already forgotten is a success. Any other
 # failure keeps its diagnostics rather than claiming a partial uninstall worked.
 function Remove-ClaudeRegistration([string]$absent, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
@@ -312,9 +309,9 @@ function Remove-ClaudeRegistration([string]$absent, [string[]]$arguments) {
 }
 
 function Remove-Claude {
-    # The spool holds converted copies of Claude Code's own transcripts, so dropping it loses nothing
-    # a re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no longer
-    # serves.
+    # The spool holds converted copies of Claude Code's own transcripts, so dropping it loses
+    # nothing a re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no
+    # longer serves.
     Remove-ClaudePath (Get-ClaudeSpool)
     foreach ($name in 'spool', 'funes-bin', 'converted', 'indexed', 'pushed') { Remove-ClaudePath (Join-Path $Scripts $name) }
 

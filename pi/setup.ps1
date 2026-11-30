@@ -1,15 +1,9 @@
-# funes's pi integration on Windows, which funes runs with Windows PowerShell 5.1, as it runs
-# `setup` on Linux and macOS: register this directory with pi as an extension, copy beside it the
-# memory it recalls from and publishes to, and convert the sessions pi has already written.
+# funes's pi integration: register this directory with pi as an extension, copy beside it the memory
+# it recalls from and publishes to, and convert the sessions pi has already written.
 #
 #   setup.ps1 add [MEMORY] | setup.ps1 remove
 #
-# pi has no MCP client, so index.ts is one: it spawns `funes mcp` over stdio and registers whatever
-# tools/list returns. It also converts each finished turn into the spool funes indexes, and starts
-# the worker that indexes it on pi's own runtime, so nothing is installed for it. No funes before
-# the registry ran on Windows, so unlike `setup` this script has no earlier install to clear. The
-# file is ASCII: Windows PowerShell reads a script without a byte-order mark in the system code
-# page.
+# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $ErrorActionPreference = 'Stop'
 
@@ -44,7 +38,7 @@ function Remove-PiPath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
-# The directory funes drains for this agent. funes hands us its home and our id; the extension sees
+# The directory funes drains for this agent. funes hands us its home and our id. The extension sees
 # neither, so the resolved path is written beside it.
 function Get-PiSpool {
     $root = $env:FUNES_HOME
@@ -62,9 +56,8 @@ function Get-PiSessions {
     return (Join-Path $agent 'sessions')
 }
 
-# Convert what pi has already written, so recall reaches it before the next turn. The extension runs
-# the same module inside pi, which needs nothing installed; from here it needs a JS runtime, and
-# where there is none the extension does this itself at its next start.
+# Convert what pi has already written, so recall reaches it before the next turn. With no JS runtime
+# here, the extension converts it at its next start.
 function Invoke-PiSeed([string]$spool) {
     $sessions = Get-PiSessions
     if (-not [IO.Directory]::Exists($sessions)) { return }
@@ -92,7 +85,7 @@ function Get-PiVersion {
 }
 
 function Add-Pi([string]$memory) {
-    # The memory index.ts reads at startup; absent is the local memory.
+    # The memory index.ts reads at startup. Absent, it is the local memory.
     if ($memory) { Set-PiRecord 'memory' $memory } else { Remove-PiPath (Join-Path $Here 'memory') }
 
     $spool = Get-PiSpool
