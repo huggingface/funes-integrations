@@ -62,10 +62,6 @@ rm "$tmp/bin/node" "$FUNES_HOME/spool/pi/session.funes.jsonl"
 grep -q "no JS runtime" "$tmp/add.err" || fail "the seed did not say it was left pending: $(cat "$tmp/add.err")"
 [ "$(cat "$dir/seed-pending")" = "$sessions" ] || fail "the history was not left for the extension"
 
-# A home named by a relative path is recorded by its absolute path, as the extension runs elsewhere.
-(cd "$tmp" && FUNES_HOME=relative-home "$setup" add >/dev/null 2>&1)
-[ "$(cat "$dir/spool")" = "$tmp/relative-home/spool/pi" ] || fail "the spool is not recorded by its absolute path: $(cat "$dir/spool")"
-
 : >"$dir/scripts/pushed"
 : >"$FUNES_TEST_CLI_LOG"
 "$setup" remove >/dev/null

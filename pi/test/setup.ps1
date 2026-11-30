@@ -81,18 +81,6 @@ try {
     if (-not $out.Contains('no JS runtime')) { Fail "the seed did not say it was left pending: $out" }
     if ((Read-Text (Join-Path $dir 'seed-pending')) -cne "$sessions`n") { Fail 'the history was not left for the extension' }
 
-    # A home named by a relative path is recorded by its absolute path, as the extension runs
-    # elsewhere.
-    $contractHome = $env:FUNES_HOME
-    $env:FUNES_HOME = 'relative home'
-    $cwd = [Environment]::CurrentDirectory
-    [Environment]::CurrentDirectory = $tmp
-    try { [void](Invoke-Setup @('add')) } finally {
-        [Environment]::CurrentDirectory = $cwd
-        $env:FUNES_HOME = $contractHome
-    }
-    if ((Read-Text (Join-Path $dir 'spool')) -cne "$tmp\relative home/spool/pi`n") { Fail "the spool is not recorded by its absolute path: $(Read-Text (Join-Path $dir 'spool'))" }
-
     Write-Text (Join-Path $dir 'scripts\pushed') ''
     Write-Text $log ''
     [void](Invoke-Setup @('remove'))

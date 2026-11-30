@@ -39,10 +39,6 @@ function Set-FunesRecord([string]$name, [string]$value) {
     [IO.File]::WriteAllText((Join-Path $FunesRecords $name), "$value`n", [System.Text.UTF8Encoding]::new($false))
 }
 
-# Whether a path names the same place from every directory: a drive and a root (C:\x), or a share
-# (\\server\x). `\x` and `C:x` depend on the current drive and its directory.
-function Test-FunesFullPath([string]$path) { return $path -match '^([A-Za-z]:[\\/]|[\\/]{2})' }
-
 # funes as a program to start, or $null: `$name` when it is a path, else `$name` in the absolute
 # entries of PATH, then in ~\.local\bin, where funes's installer puts it. A hook can run with a
 # minimal PATH (launched from an IDE), and a relative entry would be read against the directory the
@@ -56,7 +52,7 @@ function Find-Funes([string]$name) {
     if (-not [IO.Path]::HasExtension($name)) { $name += '.exe' }
     foreach ($dir in ($env:PATH -split ';')) {
         $dir = $dir.Trim().Trim('"')
-        if (-not (Test-FunesFullPath $dir)) { continue }
+        if ($dir -notmatch '^([A-Za-z]:[\\/]|\\\\)') { continue }
         try { $exe = [IO.Path]::Combine($dir, $name) } catch { continue }
         if ([IO.File]::Exists($exe)) { return $exe }
     }

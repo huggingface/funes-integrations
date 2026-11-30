@@ -184,12 +184,10 @@ age_mark
 [ -z "$(find "$data" -name 'converted.*')" ] || fail "the walk left its stamp behind"
 rm -f "$tree/rollout-unreadable.jsonl"
 
-# A funes and a home named by relative paths are registered and recorded by their absolute paths,
-# as Codex starts the MCP server and the hooks elsewhere.
+# A funes named by a relative path is registered by its absolute one, as Codex starts the MCP server
+# elsewhere.
 : >"$FUNES_TEST_CLI_LOG"
-(cd "$tmp" && FUNES_BIN=./bin/funes FUNES_HOME=relative-home "$setup" add acme/kb >/dev/null)
-[ "$(cat "$plugin/scripts/spool")" = "$tmp/relative-home/spool/codex" ] ||
-    fail "the spool is not recorded by its absolute path: $(cat "$plugin/scripts/spool")"
+(cd "$tmp" && FUNES_BIN=./bin/funes "$setup" add acme/kb >/dev/null)
 grep -qxF "mcp add funes --env HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex -- $tmp/bin/funes mcp acme/kb" "$FUNES_TEST_CLI_LOG" ||
     fail "recall is not registered with funes's absolute path: $(cat "$FUNES_TEST_CLI_LOG")"
 

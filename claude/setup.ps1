@@ -46,11 +46,10 @@ function Invoke-ClaudeQuietly([string[]]$arguments) {
 }
 
 # The directory funes drains for this agent. funes hands us its home and our id. The hook sees
-# neither and runs in another directory, so the path is written beside it, made absolute.
+# neither, so the resolved path is written beside it.
 function Get-ClaudeSpool {
     $root = $env:FUNES_HOME
     if (-not $root) { $root = Join-Path (Get-FunesHome) '.funes' }
-    if (-not (Test-FunesFullPath $root)) { $root = [IO.Path]::GetFullPath($root) }
     $id = $env:FUNES_AGENT_ID
     if (-not $id) { $id = 'claude' }
     return "$root/spool/$id"

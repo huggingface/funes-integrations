@@ -217,13 +217,10 @@ const funes = new FunesMcp();
 // the spool `funes add pi` recorded. A run from a checkout has none, and starts nothing.
 const WORKER = join(HERE, "scripts", "funes-index.mjs");
 
-// The worker's environment: funes's, naming the funes found here. funes reads FUNES_HOME as given,
-// and the worker runs in another directory, so the home is resolved here (on Windows, `\x` passes
-// for absolute and still depends on the current drive).
+// The worker's environment: funes's, naming the funes found here.
 function workerEnv(): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = funesEnv();
   if (FOUND) env.FUNES_BIN = FOUND;
-  if (env.FUNES_HOME) env.FUNES_HOME = resolve(env.FUNES_HOME);
   if (process.versions.bun) env.BUN_BE_BUN = "1";
   return env;
 }

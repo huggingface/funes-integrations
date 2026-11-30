@@ -25,11 +25,9 @@ have_pi() {
 }
 
 # The directory funes drains for this agent. funes hands us its home and our id. The extension sees
-# neither and runs in another directory, so the path is written beside it, made absolute.
+# neither, so the resolved path is written beside it.
 spool_dir() {
-    root=${FUNES_HOME:-$HOME/.funes}
-    case $root in /*) ;; *) root="$PWD/${root#./}" ;; esac
-    printf '%s/spool/%s\n' "$root" "${FUNES_AGENT_ID:-pi}"
+    printf '%s/spool/%s\n' "${FUNES_HOME:-$HOME/.funes}" "${FUNES_AGENT_ID:-pi}"
 }
 
 # Where pi keeps its sessions: either override it honours, else the default.
