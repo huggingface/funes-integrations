@@ -174,16 +174,20 @@ try {
     if (@(Get-ChildItem -LiteralPath $data | Where-Object { $_.Name -like 'converted.*' }).Count) { Fail 'the walk left its stamp behind' }
     Remove-Item -LiteralPath $unreadable
 
-    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes pinned by
-    # a relative path is the one the hooks and recall run, by its absolute path, as both start
-    # elsewhere.
+    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes and a home
+    # named by relative paths are recorded, and recall registered, by their absolute paths, as the
+    # hooks and recall start elsewhere.
     $pinned = Join-Path $tmp 'pinned dir\funes.exe'
     $env:FUNES_BIN = '.\pinned dir\funes.exe'
+    $contractHome = $env:FUNES_HOME
+    $env:FUNES_HOME = 'relative home'
     Write-Text $log ''
     $cwd = [Environment]::CurrentDirectory
     [Environment]::CurrentDirectory = $tmp
     try { [void](Invoke-Setup @('add')) } finally { [Environment]::CurrentDirectory = $cwd }
     $env:FUNES_BIN = 'funes'
+    $env:FUNES_HOME = $contractHome
+    if ((Read-Text (Join-Path $plugin 'scripts\spool')) -cne "$tmp\relative home/spool/codex`n") { Fail "the spool is not recorded by its absolute path: $(Read-Text (Join-Path $plugin 'scripts\spool'))" }
     if ((Read-Text (Join-Path $plugin 'scripts\funes-bin')) -cne "$pinned`n") { Fail 'the pinned funes is not recorded for the hooks' }
     if (-not (Read-Text $log).Contains("-- $pinned mcp`n")) { Fail "recall is not registered with the pinned funes:`n$(Read-Text $log)" }
     if (Test-File (Join-Path $plugin 'scripts\memory')) { Fail 'the memory file was left stale' }

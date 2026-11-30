@@ -37,9 +37,11 @@ have_claude() {
 }
 
 # The directory funes drains for this agent. funes hands us its home and our id. The hook sees
-# neither, so the resolved path is written beside it.
+# neither and runs in another directory, so the path is written beside it, made absolute.
 spool_dir() {
-    printf '%s/spool/%s\n' "${FUNES_HOME:-$HOME/.funes}" "${FUNES_AGENT_ID:-claude}"
+    root=${FUNES_HOME:-$HOME/.funes}
+    case $root in /*) ;; *) root="$PWD/${root#./}" ;; esac
+    printf '%s/spool/%s\n' "$root" "${FUNES_AGENT_ID:-claude}"
 }
 
 # Claude Code's transcripts are JSONL that has to become funes's own, which needs a JSON parser.

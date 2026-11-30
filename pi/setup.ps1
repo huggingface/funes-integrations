@@ -37,10 +37,12 @@ function Remove-PiPath([string]$path) {
 }
 
 # The directory funes drains for this agent. funes hands us its home and our id. The extension sees
-# neither, so the resolved path is written beside it.
+# neither and runs in another directory, so the path is written beside it, made absolute. Only a
+# drive and a root (C:\x), or a share (\\server\x), name the same place from every directory.
 function Get-PiSpool {
     $root = $env:FUNES_HOME
     if (-not $root) { $root = Join-Path $UserHome '.funes' }
+    if ($root -notmatch '^([A-Za-z]:[\\/]|[\\/]{2})') { $root = [IO.Path]::GetFullPath($root) }
     $id = $env:FUNES_AGENT_ID
     if (-not $id) { $id = 'pi' }
     return "$root/spool/$id"

@@ -191,10 +191,13 @@ day_listing other
 "$setup" add acme/kb >/dev/null
 [ "$(jq -s length "$seeded")" = 5 ] || fail "a session no listing names left its queued messages out"
 
-# Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes named by a
-# relative path is registered by its absolute one, as Claude Code starts the MCP server elsewhere.
+# Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes and a home
+# named by relative paths are registered and recorded by their absolute paths, as Claude Code starts
+# the MCP server and the hooks elsewhere.
 : >"$FUNES_TEST_CLI_LOG"
-(cd "$tmp" && FUNES_BIN=./bin/funes "$setup" add >/dev/null)
+(cd "$tmp" && FUNES_BIN=./bin/funes FUNES_HOME=relative-home "$setup" add >/dev/null)
+[ "$(cat "$plugin/funes/scripts/spool")" = "$tmp/relative-home/spool/claude" ] ||
+    fail "the spool is not recorded by its absolute path: $(cat "$plugin/funes/scripts/spool")"
 [ ! -e "$plugin/funes/scripts/memory" ] || fail "the memory file was left stale"
 jq -e '.hooks | has("SessionEnd") | not' "$hooks" >/dev/null || fail "a local install publishes"
 grep -qxF "mcp add funes -s user -e HF_HUB_USER_AGENT_ORIGIN=funes; agent/claude -- $tmp/bin/funes mcp" "$FUNES_TEST_CLI_LOG" ||
