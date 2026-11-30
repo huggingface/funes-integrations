@@ -1,4 +1,3 @@
-// Where funes is, for the extension's `funes mcp` and for its worker.
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";

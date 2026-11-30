@@ -62,9 +62,9 @@ require_jq() {
     fi
 }
 
-# The rows `convert` numbers sessions by, from the `funes sessions` listing of the local memory, a
-# page at a time. funes before 1.9.0 lists a day where a span would be. With no funes to ask, there
-# are none.
+# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>` lines,
+# from the `funes sessions` listing, a page at a time. funes before 1.9.0 lists a day where a span
+# would be, which gives the session id alone. With no funes to ask, there are none.
 indexed() {
     offset=0
     while [ -n "$offset" ]; do

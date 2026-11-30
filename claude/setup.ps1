@@ -57,8 +57,8 @@ function Remove-ClaudePath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
-# The rows convert.ps1 numbers sessions by, from the `funes sessions` listing of the local memory, a
-# page at a time. With no funes to ask, there are none.
+# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>` rows,
+# from the `funes sessions` listing, a page at a time. With no funes to ask, there are none.
 function Get-ClaudeIndexed {
     $rows = [System.Collections.Generic.List[string]]::new()
     $exe = Find-Funes $Funes
