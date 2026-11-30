@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fakeFunes } from "./fake.mjs";
 
@@ -127,6 +127,7 @@ const log = ${JSON.stringify(log)};
 writeFileSync(log + ".agent", process.env.HF_HUB_USER_AGENT_ORIGIN ?? "");
 writeFileSync(log + ".cwd", process.cwd());
 writeFileSync(log + ".bin", process.env.FUNES_BIN ?? "");
+writeFileSync(log + ".home", process.env.FUNES_HOME ?? "");
 const args = process.argv.slice(2);
 const lines = ["funes-index.mjs" + (args.length ? " " + args.join(" ") : ""), ...readdirSync(${JSON.stringify(spool)}).sort()];
 writeFileSync(log + ".tmp", lines.join("\\n") + "\\n");
@@ -237,14 +238,24 @@ const bound = await startup("acme/kb");
 if (bound.log !== "funes-index.mjs --publish acme/kb\nsession.funes.jsonl\n") {
   throw new Error(`memory bound: expected the publish worker to find the seeded session, got:\n${bound.log}`);
 }
-// A FUNES_BIN that is a relative path names funes from pi's directory, where `funes mcp` starts:
-// the worker, which runs in its own, is handed it resolved.
+// A FUNES_BIN or a FUNES_HOME that is a relative path names a place from pi's directory, where
+// `funes mcp` starts: the worker, which runs in its own, is handed both resolved.
 {
-  const got = await startup("", { relativeBin: true });
+  const saved = process.env.FUNES_HOME;
+  process.env.FUNES_HOME = "agent-home";
+  let got;
+  try {
+    got = await startup("", { relativeBin: true });
+  } finally {
+    if (saved === undefined) delete process.env.FUNES_HOME;
+    else process.env.FUNES_HOME = saved;
+  }
   if (got.tools.map((tool) => tool.name).join() !== "recall") throw new Error(`relative FUNES_BIN: recall not registered: ${got.notices}`);
   const handed = readFileSync(join(got.root, "worker.log.bin"), "utf8");
   const same = WINDOWS ? handed.toLowerCase() === got.fake.toLowerCase() : handed === got.fake;
   if (!isAbsolute(handed) || !same) throw new Error(`relative FUNES_BIN: the worker was handed ${handed}, not ${got.fake}`);
+  const home = readFileSync(join(got.root, "worker.log.home"), "utf8");
+  if (home !== resolve("agent-home")) throw new Error(`relative FUNES_HOME: the worker was handed ${home}, not ${resolve("agent-home")}`);
 }
 // With no FUNES_BIN and no funes on PATH, recall and the worker both run the funes in the directory
 // its installer uses.

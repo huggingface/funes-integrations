@@ -284,11 +284,25 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     $payload['transcript_path'] = [string](Join-Path $tree 'rollout-e.jsonl')
     $payload['last_assistant_message'] = [string]::new([char]'x', 1100000)
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    # A relative FUNES_HOME names a home from the directory Codex runs the hook in. The worker runs in
+    # its own, and hands funes that home resolved.
+    Remove-Item -LiteralPath "$log.home" -ErrorAction SilentlyContinue
+    $env:FUNES_HOME = 'agent home'
+    $cwd = [Environment]::CurrentDirectory
+    [Environment]::CurrentDirectory = $tmp
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $run = Invoke-FunesTestProgram $powershell @('-NoProfile', '-Command', $command) ($script:FunesJson.Serialize($payload))
+    try {
+        $run = Invoke-FunesTestProgram $powershell @('-NoProfile', '-Command', $command) ($script:FunesJson.Serialize($payload))
+    } finally {
+        [Environment]::CurrentDirectory = $cwd
+        Remove-Item Env:FUNES_HOME
+    }
     if ($run.Code -ne 0) { Fail "the hook exited $($run.Code): $($run.Out)" }
     if ($clock.Elapsed.TotalSeconds -gt 10) { Fail "the hook took $($clock.Elapsed.TotalSeconds) s to return" }
     Wait-File "$spool\rollout-e.funes.jsonl" 'the detached worker never converted the rollout the hook named'
+    Wait-File "$log.home" 'the detached worker never ran funes'
+    $homes = @([IO.File]::ReadAllLines("$log.home") | Where-Object { $_ -cne "$tmp\agent home" })
+    if ($homes.Count) { Fail "funes was handed the home $($homes[0]), not $tmp\agent home" }
     # Trusting the hooks pins a hash of the plugin's contents: no run wrote into it.
     Start-Sleep -Seconds 2
     $state = Get-PluginState

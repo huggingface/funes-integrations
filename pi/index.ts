@@ -30,7 +30,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 import { convertLive, convertTree } from "./convert.mjs";
 import { findFunes } from "./funes-bin.mjs";
@@ -217,10 +217,12 @@ const funes = new FunesMcp();
 // the spool `funes add pi` recorded. A run from a checkout has none, and starts nothing.
 const WORKER = join(HERE, "scripts", "funes-index.mjs");
 
-// The worker's environment: funes's, naming the funes found here.
+// The worker's environment: funes's, naming the funes found here. funes reads FUNES_HOME as given,
+// and the worker runs in another directory, so a relative one is resolved here.
 function workerEnv(): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = funesEnv();
   if (FOUND) env.FUNES_BIN = FOUND;
+  if (env.FUNES_HOME && !isAbsolute(env.FUNES_HOME)) env.FUNES_HOME = resolve(env.FUNES_HOME);
   if (process.versions.bun) env.BUN_BE_BUN = "1";
   return env;
 }

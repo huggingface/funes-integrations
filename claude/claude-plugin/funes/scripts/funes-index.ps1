@@ -240,6 +240,8 @@ function Start-FunesWorker([string]$mode) {
         try { [Console]::OpenStandardInput().CopyTo($file) } finally { $file.Dispose() }
         $line = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" --worker "' + $payload + '"'
         if ($mode) { $line += ' ' + $mode }
+        # funes reads FUNES_HOME as given, and the worker runs in another directory.
+        if ($env:FUNES_HOME -and -not [IO.Path]::IsPathRooted($env:FUNES_HOME)) { $env:FUNES_HOME = [IO.Path]::GetFullPath($env:FUNES_HOME) }
         Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $line -WindowStyle Hidden -WorkingDirectory $Here
     } catch {
         Write-FunesLog "index ABORT: $($_.Exception.Message)"
