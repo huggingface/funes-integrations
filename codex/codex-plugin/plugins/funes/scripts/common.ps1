@@ -127,9 +127,9 @@ function Remove-FunesFile([string]$path) {
     try { if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) } } catch {}
 }
 
+# `$from` into the place of `$to` in one step: a run never finds `$to` missing.
 function Move-FunesFile([string]$from, [string]$to) {
     try {
-        if ([IO.File]::Exists($to)) { [IO.File]::Delete($to) }
-        [IO.File]::Move($from, $to)
+        if ([IO.File]::Exists($to)) { [IO.File]::Replace($from, $to, [NullString]::Value) } else { [IO.File]::Move($from, $to) }
     } catch {}
 }
