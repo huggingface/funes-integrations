@@ -223,10 +223,11 @@ function Add-Claude([string]$memory) {
 }
 
 # Run one `claude` removal. A registration claude has already forgotten is a success. Any other
-# failure keeps its diagnostics rather than claiming a partial uninstall worked.
+# failure keeps its diagnostics rather than claiming a partial uninstall worked. Out-String would
+# wrap the output at the console's width, splitting the message looked for.
 function Remove-ClaudeRegistration([string]$absent, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
-    $out = & claude @arguments 2>&1 | Out-String
+    $out = (& claude @arguments 2>&1 | ForEach-Object { "$_" }) -join "`n"
     if ($LASTEXITCODE -ne 0 -and -not $out.Contains($absent)) {
         [Console]::Error.WriteLine($out.TrimEnd())
         exit 1

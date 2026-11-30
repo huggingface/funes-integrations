@@ -208,10 +208,11 @@ function Add-Codex([string]$memory) {
 }
 
 # Run one `codex` removal. A registration codex has already forgotten is a success. Any other
-# failure keeps its diagnostics rather than claiming a partial uninstall worked.
+# failure keeps its diagnostics rather than claiming a partial uninstall worked. Out-String would
+# wrap the output at the console's width, splitting the message looked for.
 function Remove-CodexRegistration([string]$absent, [string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
-    $out = & codex @arguments 2>&1 | Out-String
+    $out = (& codex @arguments 2>&1 | ForEach-Object { "$_" }) -join "`n"
     if ($LASTEXITCODE -ne 0 -and -not $out.Contains($absent)) {
         [Console]::Error.WriteLine($out.TrimEnd())
         exit 1
