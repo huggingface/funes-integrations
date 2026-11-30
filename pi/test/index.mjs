@@ -25,6 +25,7 @@ const home = join(root, "home");
 for (const dir of [bin, scripts, home]) mkdirSync(dir, { recursive: true });
 const worker = join(scripts, "funes-index.mjs");
 cpSync(join(HERE, "..", "scripts", "funes-index.mjs"), worker);
+cpSync(join(HERE, "..", "funes-bin.mjs"), join(root, "funes-bin.mjs"));
 const cli = join(root, "cli.log");
 const sync = join(scripts, "funes-sync.log");
 const pushed = join(scripts, "pushed");

@@ -14,7 +14,7 @@
 // Install:  funes add pi   — or, from a funes checkout, `pi install
 // ./integrations/pi`, or `pi -e ./integrations/pi` for a single run.
 //
-// `funes` is taken from PATH; set FUNES_BIN to override the binary. FUNES_BIN and
+// `funes` is found as funes-bin.mjs says; set FUNES_BIN to override the binary. FUNES_BIN and
 // FUNES_MEMORY are generic environment overrides funes honors; a host that embeds
 // funes sets them from the outside. (agentcap's funes example is one such host —
 // that example depends on funes, not the reverse: it puts its own `funes` on PATH
@@ -30,12 +30,14 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 import { convertLive, convertTree } from "./convert.mjs";
+import { findFunes } from "./funes-bin.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const FUNES_BIN = process.env.FUNES_BIN || "funes";
+const FOUND = findFunes();
+const FUNES_BIN = FOUND ?? "funes";
 
 // A file `funes add pi` wrote beside this extension, or "" when there is none.
 function bound(name: string): string {
@@ -215,22 +217,19 @@ const funes = new FunesMcp();
 // the spool `funes add pi` recorded; a run from a checkout has none, and starts nothing.
 const WORKER = join(HERE, "scripts", "funes-index.mjs");
 
+// The worker's environment: funes's, naming the funes found here.
+function workerEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = funesEnv();
+  if (FOUND) env.FUNES_BIN = FOUND;
+  if (process.versions.bun) env.BUN_BE_BUN = "1";
+  return env;
+}
+
 // Run the automation detached and forget it: no failure of its is worth disturbing the session with.
 // It runs on the JS runtime pi runs on, so it needs no shell on any platform, and in its own
 // directory, so that runtime reads no configuration of the project's. A Bun-compiled pi is that
 // runtime once BUN_BE_BUN turns it back into Bun. Deno runs a script only with `run` and the
 // permissions to do its work.
-// The worker's environment: funes's, with a FUNES_BIN that names a path, not a program to find on
-// PATH, read against pi's directory, where `funes mcp` reads it, rather than the worker's own.
-function workerEnv(): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = funesEnv();
-  const bin = env.FUNES_BIN;
-  const separator = process.platform === "win32" ? /[\\/]/ : /\//;
-  if (bin && !isAbsolute(bin) && separator.test(bin)) env.FUNES_BIN = resolve(bin);
-  if (process.versions.bun) env.BUN_BE_BUN = "1";
-  return env;
-}
-
 function runWorker(...args: string[]) {
   if (!SPOOL || !existsSync(WORKER)) return;
   const argv = process.versions.deno ? ["run", "--allow-all", WORKER, ...args] : [WORKER, ...args];

@@ -84,7 +84,7 @@ function session(dir, name) {
 function install(root, { memory = "", pending = false } = {}) {
   const ext = join(root, "ext");
   mkdirSync(join(ext, "scripts"), { recursive: true });
-  for (const name of ["index.ts", "convert.mjs"]) cpSync(join(HERE, "..", name), join(ext, name));
+  for (const name of ["index.ts", "convert.mjs", "funes-bin.mjs"]) cpSync(join(HERE, "..", name), join(ext, name));
   // This import wrapper works under Node, Bun and Deno. Bun's stdin has no unref.
   const index = join(ext, "index.ts");
   const source = readFileSync(index, "utf8");
@@ -245,6 +245,32 @@ if (bound.log !== "funes-index.mjs --publish acme/kb\nsession.funes.jsonl\n") {
   const handed = readFileSync(join(got.root, "worker.log.bin"), "utf8");
   const same = WINDOWS ? handed.toLowerCase() === got.fake.toLowerCase() : handed === got.fake;
   if (!isAbsolute(handed) || !same) throw new Error(`relative FUNES_BIN: the worker was handed ${handed}, not ${got.fake}`);
+}
+// With no FUNES_BIN and no funes on PATH, recall and the worker both run the funes in the directory
+// its installer uses.
+{
+  const root = scratch("funes-pi-startup-");
+  const saved = { PATH: process.env.PATH, HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, FUNES_BIN: process.env.FUNES_BIN };
+  const installed = fakeFunes(join(root, "home", ".local", "bin"), mcpServer());
+  process.env.HOME = process.env.USERPROFILE = join(root, "home");
+  process.env.PATH = shims;
+  delete process.env.FUNES_BIN;
+  try {
+    const { ext, sessions, log } = install(root, { pending: true });
+    session(join(sessions, "--Users-me-repo--"), "session.jsonl");
+    const handlers = await activate(ext);
+    const notices = [];
+    await handlers.session_start({ reason: "startup" }, { ui: { notify: (text) => notices.push(text) } });
+    if (handlers.tools.map((tool) => tool.name).join() !== "recall") throw new Error(`installer directory: recall not registered: ${notices}`);
+    await workerLog(log, "the installer directory");
+    const handed = readFileSync(`${log}.bin`, "utf8");
+    if (handed !== installed) throw new Error(`installer directory: the worker was handed ${handed}, not ${installed}`);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 }
 // A funes that answers the handshake and exits: the next request meets a closed pipe. The
 // extension still loads, indexes what it can, and says recall is unavailable.
