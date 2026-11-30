@@ -11,11 +11,8 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 $PluginRoot = Join-Path $Here 'claude-plugin'
 $Plugin = Join-Path $PluginRoot 'funes'
-$Scripts = Join-Path $Plugin 'scripts'
 $PluginId = 'funes@huggingface'
 $Marketplace = 'huggingface'
-$UserHome = $env:USERPROFILE
-if (-not $UserHome) { $UserHome = [Environment]::GetFolderPath('UserProfile') }
 
 $Funes = $env:FUNES_BIN
 if (-not $Funes) { $Funes = 'funes' }
@@ -26,6 +23,7 @@ $McpEnv = 'HF_HUB_USER_AGENT_ORIGIN=funes; agent/claude'
 $Utf8 = [System.Text.UTF8Encoding]::new($false)
 
 . (Join-Path $Plugin 'convert.ps1')
+. (Join-Path $Plugin 'scripts\common.ps1')
 
 function Exit-Usage {
     [Console]::Error.WriteLine('usage: setup.ps1 add [MEMORY] | setup.ps1 remove')
@@ -51,14 +49,10 @@ function Invoke-ClaudeQuietly([string[]]$arguments) {
 # neither, so the resolved path is written beside it.
 function Get-ClaudeSpool {
     $root = $env:FUNES_HOME
-    if (-not $root) { $root = Join-Path $UserHome '.funes' }
+    if (-not $root) { $root = Join-Path (Get-FunesHome) '.funes' }
     $id = $env:FUNES_AGENT_ID
     if (-not $id) { $id = 'claude' }
     return "$root/spool/$id"
-}
-
-function Set-ClaudeRecord([string]$name, [string]$value) {
-    [IO.File]::WriteAllText((Join-Path $Scripts $name), "$value`n", $Utf8)
 }
 
 function Remove-ClaudePath([string]$path) {
@@ -72,46 +66,21 @@ function Get-FunesPin {
     return $Funes
 }
 
-# funes as a program to start, or $null when there is none.
-function Resolve-Funes {
-    if ([IO.Path]::IsPathRooted($Funes)) { if ([IO.File]::Exists($Funes)) { return $Funes } else { return $null } }
-    $found = Get-Command $Funes -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($found) { return $found.Source }
-    return $null
-}
-
-# What `funes` prints for `$arguments`, read as the UTF-8 it writes, or $null when it fails.
-function Get-FunesOutput([string]$exe, [string[]]$arguments) {
-    $info = [System.Diagnostics.ProcessStartInfo]::new($exe)
-    $info.Arguments = [string]::Join(' ', $arguments)
-    $info.UseShellExecute = $false
-    $info.CreateNoWindow = $true
-    $info.RedirectStandardOutput = $true
-    $info.RedirectStandardError = $true
-    $info.StandardOutputEncoding = $Utf8
-    try { $process = [System.Diagnostics.Process]::Start($info) } catch { return $null }
-    $null = $process.StandardError.ReadToEndAsync()
-    $out = $process.StandardOutput.ReadToEnd()
-    $process.WaitForExit()
-    if ($process.ExitCode -ne 0) { return $null }
-    return $out
-}
-
-# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>`
-# lines: each `funes sessions` row, walked a page at a time from the offset each page names. A row
-# with no span (funes before 1.9.0) gives the session id alone. With no funes to ask, nothing is
-# listed.
+# The rows convert.ps1 numbers sessions by, from the `funes sessions` listing of the local memory, a
+# page at a time. With no funes to ask, there are none.
 function Get-ClaudeIndexed {
     $rows = [System.Collections.Generic.List[string]]::new()
-    $exe = Resolve-Funes
+    $exe = Find-Funes $Funes
     if (-not $exe) { return , $rows }
     $span = [regex]::new('^\[[^ ]* ' + [char]0x2192 + ' ([^\]]*)\] .* ([0-9]+) turns (.*)$')
+    # funes before 1.9.0 lists a day where a span would be.
     $day = [regex]::new('^\[[^\] ]*\] .* turns (.*)$')
     $next = [regex]::new('.* continue with --offset ([0-9]*),')
     $offset = '0'
     while ($offset) {
-        $page = Get-FunesOutput $exe @('sessions', '--memory', 'local', '--limit', '200', '--offset', $offset)
-        if ($null -eq $page) { break }
+        try { $run = Invoke-FunesProcess $exe @('sessions', '--memory', 'local', '--limit', '200', '--offset', $offset) } catch { break }
+        if ($run.Code -ne 0) { break }
+        $page = $run.Out
         $offset = ''
         foreach ($line in $page.Split([char]10)) {
             $line = $line.TrimEnd([char]13)
@@ -139,58 +108,25 @@ function Get-ClaudeLastTurn([string]$src) {
     return "$($last['session_id']) $($last['ts'])"
 }
 
-# The files under `$root` whose name `$keep` accepts, written after `$since` when it is given. A
-# directory link is not followed.
-function Get-FunesFiles([string]$root, [scriptblock]$keep, $since) {
-    $found = [System.Collections.Generic.List[string]]::new()
-    $dirs = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
-    $dirs.Push([System.IO.DirectoryInfo]::new($root))
-    while ($dirs.Count) {
-        $dir = $dirs.Pop()
-        try { $entries = $dir.GetFileSystemInfos() } catch { continue }
-        foreach ($entry in $entries) {
-            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            if ($entry -is [System.IO.DirectoryInfo]) { $dirs.Push($entry); continue }
-            if (-not (& $keep $entry.Name)) { continue }
-            if ($null -ne $since -and $entry.LastWriteTimeUtc -le $since) { continue }
-            $found.Add($entry.FullName)
-        }
-    }
-    return , $found
-}
-
 # Convert the transcripts Claude Code has already written, so recall reaches them before the next
-# turn. Sub-agent transcripts nest under their session's directory and are picked up by the same
-# walk. The journal a workflow keeps beside its sub-agents holds no turn and is left out. What the
-# memory holds stays beside the scripts, where the converter reads the numbering each session was
-# indexed with.
-#
-# The walk shares the mark the hooks' sweeps keep: every transcript older than it was converted as
-# it stands, by the walk that stamped it or by a sweep since. So a re-run reads the transcripts
-# newer than the mark alone, and converts each unless its last turn is one the memory holds. Every
-# transcript is read when there is no mark, or when a session the rows of the last walk list is
-# gone from the memory (one rebuilt since). Like a sweep, the walk stamps its mark before it reads
-# anything, and keeps it only when every conversion succeeded.
+# turn, and keep the memory's rows in the `indexed` record for the converter. A re-run reads only
+# the transcripts newer than the `converted` mark, and skips one whose last turn the memory holds.
+# It reads them all when there is no mark yet, or when the memory lost a session the last rows
+# listed (a memory rebuilt since).
 function Invoke-ClaudeSeed([string]$spool) {
-    # Claude Code keeps its transcripts under its config directory, which `CLAUDE_CONFIG_DIR` moves.
-    $config = $env:CLAUDE_CONFIG_DIR
-    if (-not $config) { $config = Join-Path $UserHome '.claude' }
-    $projects = Join-Path $config 'projects'
+    $projects = Get-ClaudeProjects
     if (-not [IO.Directory]::Exists($projects)) { return }
-    $rows = Join-Path $Scripts 'indexed'
-    $mark = Join-Path $Scripts 'converted'
-    $stamp = "$mark.$PID"
+    $rows = Join-Path $FunesRecords 'indexed'
+    $stamp = "$FunesMark.$PID"
     try {
         $held = Get-ClaudeIndexed
         [IO.File]::WriteAllText("$rows.new", $(if ($held.Count) { [string]::Join("`n", $held) + "`n" } else { '' }), $Utf8)
-        [IO.File]::WriteAllBytes($stamp, [byte[]]@())
-        [IO.File]::SetLastWriteTimeUtc($stamp, [DateTime]::UtcNow)
+        New-FunesStamp $stamp
         $since = $null
-        if ([IO.File]::Exists($mark) -and [IO.File]::Exists($rows) -and -not (Test-ClaudeLost $rows $held)) {
-            $since = [IO.File]::GetLastWriteTimeUtc($mark)
+        if ([IO.File]::Exists($FunesMark) -and [IO.File]::Exists($rows) -and -not (Test-ClaudeLost $rows $held)) {
+            $since = [IO.File]::GetLastWriteTimeUtc($FunesMark)
         }
-        $keep = { param($name) $name.EndsWith('.jsonl', [StringComparison]::Ordinal) -and $name -cne 'journal.jsonl' }
-        $transcripts = Get-FunesFiles $projects $keep $since
+        $transcripts = Get-ClaudeTranscripts $projects $since
         if ([IO.File]::Exists($rows)) { [IO.File]::Delete($rows) }
         [IO.File]::Move("$rows.new", $rows)
         $indexed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -204,15 +140,13 @@ function Invoke-ClaudeSeed([string]$spool) {
                 Convert-ClaudeTranscript $src "$spool/$(Get-ClaudeStem $src).funes.jsonl" $rows
             } catch {
                 [Console]::Error.WriteLine("convert: $src`: $($_.Exception.Message)")
-                if ([IO.File]::Exists($stamp)) { [IO.File]::Delete($stamp) }
+                Remove-FunesFile $stamp
             }
         }
-        if ([IO.File]::Exists($stamp)) {
-            if ([IO.File]::Exists($mark)) { [IO.File]::Delete($mark) }
-            [IO.File]::Move($stamp, $mark)
-        }
+        if ([IO.File]::Exists($stamp)) { Move-FunesFile $stamp $FunesMark }
     } finally {
-        foreach ($path in $stamp, "$rows.new") { if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) } }
+        Remove-FunesFile $stamp
+        Remove-FunesFile "$rows.new"
     }
 }
 
@@ -234,10 +168,10 @@ function Set-ClaudeHooks([string]$memory) {
     [void][IO.Directory]::CreateDirectory($hooks)
     if ($memory) {
         Copy-Item -LiteralPath (Join-Path $Here 'hooks-remote.windows.json') -Destination (Join-Path $hooks 'hooks.json') -Force
-        Set-ClaudeRecord 'memory' $memory
+        Set-FunesRecord 'memory' $memory
     } else {
         Copy-Item -LiteralPath (Join-Path $Here 'hooks-local.windows.json') -Destination (Join-Path $hooks 'hooks.json') -Force
-        Remove-ClaudePath (Join-Path $Scripts 'memory')
+        Remove-ClaudePath (Join-Path $FunesRecords 'memory')
     }
 }
 
@@ -261,8 +195,8 @@ function Add-Claude([string]$memory) {
 
     $spool = Get-ClaudeSpool
     [void][IO.Directory]::CreateDirectory($spool)
-    Set-ClaudeRecord 'spool' $spool
-    Set-ClaudeRecord 'funes-bin' (Get-FunesPin)
+    Set-FunesRecord 'spool' $spool
+    Set-FunesRecord 'funes-bin' (Get-FunesPin)
     Invoke-ClaudeSeed $spool
 
     if (-not (Test-Claude)) {
@@ -313,7 +247,7 @@ function Remove-Claude {
     # nothing a re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no
     # longer serves.
     Remove-ClaudePath (Get-ClaudeSpool)
-    foreach ($name in 'spool', 'funes-bin', 'converted', 'indexed', 'pushed') { Remove-ClaudePath (Join-Path $Scripts $name) }
+    foreach ($name in 'spool', 'funes-bin', 'converted', 'indexed', 'pushed') { Remove-ClaudePath (Join-Path $FunesRecords $name) }
 
     if (-not (Test-Claude)) {
         Write-Output '`claude` is not on PATH: the plugin files were removed. Once it is, remove the registrations manually:'

@@ -1,15 +1,9 @@
-# Claude Code's per-turn capture: convert the transcript that just changed into funes's spool, then
-# any other changed since the last run, then advance the index over it. Fired by Stop and by
-# SubagentStop, whose payloads arrive on stdin, and, as `funes-index.ps1 --publish`, by the session
-# boundaries, where the same conversion runs first and the publish follows it. With a memory bound,
-# a turn pushes as well, once the last push is `$PushEvery` minutes old.
+# Claude Code's hooks. Stop and SubagentStop index the turn just completed. With a memory bound,
+# SessionStart and SessionEnd publish (`--publish`), and so does a turn once the last push is
+# `$PushEvery` minutes old.
 #
-#   funes-index.ps1 [--publish]                       the hook
-#   funes-index.ps1 --worker <payload> [--publish]    the worker it leaves behind
-#
-# The hook copies the payload into a file and returns, so a turn never waits on the conversion or on
-# the embedder. Started through the shell, the worker holds none of the hook's handles, so Claude
-# Code sees the hook end at once, and the worker outlives Claude Code.
+#   funes-index.ps1 [--publish]                       the hook: start the worker and return
+#   funes-index.ps1 --worker <payload> [--publish]    the worker: convert, index, push
 #
 # No locking: `funes` serializes local-memory writes itself. A run that loses the lock exits
 # non-zero, is logged, and the next turn re-sweeps the same content: indexing is idempotent.
@@ -22,6 +16,8 @@ $Harness = 'claude'
 # How old the last push gets, in minutes, before a turn pushes too. A push compacts the remote once
 # enough rows sit unindexed there, so many small pushes compact it more often than a few large ones.
 $PushEvery = 60
+
+. (Join-Path $Here 'common.ps1')
 
 # One line into the log, appended whole: workers side by side share it.
 function Write-FunesLog([string]$text) {
@@ -44,83 +40,80 @@ function Add-FunesLogText([string]$text) {
     } catch {}
 }
 
-# The user's home, as Claude Code finds it.
-function Get-FunesHome {
-    if ($env:USERPROFILE) { return $env:USERPROFILE }
-    return [Environment]::GetFolderPath('UserProfile')
-}
-
-# funes: the one `setup.ps1` was handed, recorded beside this script, when that is a path. Else the
-# name it was handed, `funes` unless pinned otherwise, in the absolute entries of PATH, then in the
-# directory funes's installer uses: a hook can run with a minimal PATH, launched from an IDE. A
-# relative entry would be read against the directory the agent works in, so none is.
-function Find-Funes {
-    $name = 'funes'
-    $record = Join-Path $Here 'funes-bin'
-    if ([IO.File]::Exists($record)) {
-        $pin = ([IO.File]::ReadAllText($record)).Trim()
-        if ($pin -and [IO.Path]::IsPathRooted($pin)) {
-            if ([IO.File]::Exists($pin)) { return $pin }
-            Write-FunesLog "funes pinned at $pin is gone; looking for funes on PATH"
-        } elseif ($pin) {
-            $name = $pin
-        }
-    }
-    if (-not [IO.Path]::HasExtension($name)) { $name += '.exe' }
-    foreach ($dir in ($env:PATH -split ';')) {
-        $dir = $dir.Trim().Trim('"')
-        if ($dir -notmatch '^([A-Za-z]:[\\/]|\\\\)') { continue }
-        try { $exe = [IO.Path]::Combine($dir, $name) } catch { continue }
-        if ([IO.File]::Exists($exe)) { return $exe }
-    }
-    $exe = [IO.Path]::Combine((Get-FunesHome), '.local', 'bin', $name)
-    if ([IO.File]::Exists($exe)) { return $exe }
-    return $null
-}
-
-# An argument as a Windows program reads it back from its command line.
-function ConvertTo-FunesArgument([string]$a) {
-    if ($a -and $a -notmatch '[\s"]') { return $a }
-    return '"' + ($a -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+# The funes `setup.ps1` recorded. A recorded path that is gone falls back to `funes` on PATH.
+function Find-RecordedFunes {
+    $name = Get-FunesRecord 'funes-bin'
+    if (-not $name) { $name = 'funes' }
+    $exe = Find-Funes $name
+    if ($exe -or $name -notmatch '[\\/]') { return $exe }
+    Write-FunesLog "funes pinned at $name is gone; looking for funes on PATH"
+    return Find-Funes 'funes'
 }
 
 # Run funes with `$arguments`, its output into the log, and return its exit status.
 function Invoke-Funes([string[]]$arguments) {
-    $info = [System.Diagnostics.ProcessStartInfo]::new($script:Funes)
-    $info.Arguments = [string]::Join(' ', @($arguments | ForEach-Object { ConvertTo-FunesArgument $_ }))
-    $info.UseShellExecute = $false
-    $info.CreateNoWindow = $true
-    $info.RedirectStandardOutput = $true
-    $info.RedirectStandardError = $true
-    $info.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    $info.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
     try {
-        $process = [System.Diagnostics.Process]::Start($info)
+        $run = Invoke-FunesProcess $script:Funes $arguments
     } catch {
         Write-FunesLog "funes failed to start: $($_.Exception.Message)"
         return 127
     }
-    $stderr = $process.StandardError.ReadToEndAsync()
-    $stdout = $process.StandardOutput.ReadToEnd()
-    $process.WaitForExit()
-    Add-FunesLogText ($stdout + $stderr.Result)
-    return $process.ExitCode
+    Add-FunesLogText ($run.Out + $run.Err)
+    return $run.Code
 }
 
-# One transcript into the spool, named after the session it belongs to, which is its own file stem,
-# and numbered as the memory holds it, from the rows `setup add` keeps beside this script. Returns
-# whether the conversion went through.
+# The transcript the payload names: on SubagentStop the sub-agent's own (`agent_transcript_path`),
+# else the session's (`transcript_path`). SubagentStop also fires for Claude Code's internal
+# summarizer calls, whose transcript is never written
+# (https://github.com/anthropics/claude-code/issues/91910).
+function Get-ClaudeNamed([string]$payload) {
+    $named = ''
+    try {
+        $hookEvent = ConvertFrom-FunesJson (Read-FunesText $payload)
+        if ($hookEvent -is $script:FunesDict) {
+            if ($hookEvent['transcript_path'] -is [string]) { $named = $hookEvent['transcript_path'] }
+            if ($hookEvent['agent_transcript_path'] -is [string] -and $hookEvent['agent_transcript_path']) { $named = $hookEvent['agent_transcript_path'] }
+        }
+    } catch {}
+    return $named
+}
+
+# Convert one transcript into the spool, under its file stem:
+#   <projects>\<dir>\<session id>.jsonl                       ->  <spool>\<session id>.funes.jsonl
+#   <projects>\<dir>\<session id>\subagents\agent-<id>.jsonl  ->  <spool>\agent-<id>.funes.jsonl
+# Returns whether the conversion went through. A missing transcript has nothing to convert.
 function Convert-ClaudeOne([string]$src) {
     if (-not $src -or -not [IO.File]::Exists($src)) { return $true }
     $stem = Get-ClaudeStem $src
     try {
-        Convert-ClaudeTranscript $src ([IO.Path]::Combine($script:Spool, "$stem.funes.jsonl")) (Join-Path $Here 'indexed')
+        Convert-ClaudeTranscript $src ([IO.Path]::Combine($script:Spool, "$stem.funes.jsonl")) (Join-Path $FunesRecords 'indexed')
         Write-FunesLog "convert: $stem"
         return $true
     } catch {
         Add-FunesLogText ("convert: " + $_.Exception.Message + "`n")
         Write-FunesLog "convert: FAILED for $src"
         return $false
+    }
+}
+
+# Whether two paths name the same file, as Windows compares them.
+function Test-FunesSamePath([string]$a, [string]$b) {
+    if (-not $a -or -not $b) { return $false }
+    try { return [string]::Equals([IO.Path]::GetFullPath($a), [IO.Path]::GetFullPath($b), [StringComparison]::OrdinalIgnoreCase) } catch { return $false }
+}
+
+# Convert the transcripts written since the `converted` mark, but `$named`: the sessions whose hook
+# never fired (untrusted, timed out, a host that died mid-turn) and the sub-agents whose
+# SubagentStop funes did not see. Before the first mark, the sweep starts from the `spool` record,
+# which `setup.ps1 add` writes before it converts the history. A failed conversion drops `$stamp`.
+function Convert-ClaudeStale([string]$named, [string]$stamp) {
+    $projects = Get-ClaudeProjects
+    if (-not [IO.Directory]::Exists($projects)) { return }
+    $since = $FunesMark
+    if (-not [IO.File]::Exists($since)) { $since = Join-Path $FunesRecords 'spool' }
+    foreach ($src in (Get-ClaudeTranscripts $projects ([IO.File]::GetLastWriteTimeUtc($since)))) {
+        if (Test-FunesSamePath $src $named) { continue }
+        if (-not (Convert-ClaudeOne $src)) { Remove-FunesFile $stamp }
     }
 }
 
@@ -146,81 +139,9 @@ function Get-ClaudeVersion([string]$src) {
     return $version
 }
 
-# Whether two paths name the same file, as Windows compares them.
-function Test-FunesSamePath([string]$a, [string]$b) {
-    if (-not $a -or -not $b) { return $false }
-    try { return [string]::Equals([IO.Path]::GetFullPath($a), [IO.Path]::GetFullPath($b), [StringComparison]::OrdinalIgnoreCase) } catch { return $false }
-}
-
-# The files under `$root` whose name `$keep` accepts, written after `$since` when it is given. A
-# directory link is not followed.
-function Get-FunesFiles([string]$root, [scriptblock]$keep, $since) {
-    $found = [System.Collections.Generic.List[string]]::new()
-    $dirs = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
-    $dirs.Push([System.IO.DirectoryInfo]::new($root))
-    while ($dirs.Count) {
-        $dir = $dirs.Pop()
-        try { $entries = $dir.GetFileSystemInfos() } catch { continue }
-        foreach ($entry in $entries) {
-            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            if ($entry -is [System.IO.DirectoryInfo]) { $dirs.Push($entry); continue }
-            if (-not (& $keep $entry.Name)) { continue }
-            if ($null -ne $since -and $entry.LastWriteTimeUtc -le $since) { continue }
-            $found.Add($entry.FullName)
-        }
-    }
-    return , $found
-}
-
-# The transcripts changed since the last sweep: sessions whose own hook never fired (untrusted,
-# timed out, a host that died mid-turn) and the sub-agents a workflow nests under a session, whose
-# SubagentStop funes may not see. What the spool holds cannot say which those are (funes drains it),
-# so the sweep goes by a mark it shares with the walk `setup add` makes over the history: the stamp
-# of the last of them, or, before there is one, the `spool` record `setup add` wrote just before
-# that walk. The transcript the payload named was converted already and is skipped. The next mark is
-# the stamp `$stamp` the worker took before it converted anything, unless a conversion failed and
-# dropped it. The journal a workflow keeps beside its sub-agents holds no turn and is left out.
-function Convert-ClaudeStale([string]$named, [string]$stamp) {
-    $config = $env:CLAUDE_CONFIG_DIR
-    if (-not $config) { $config = Join-Path (Get-FunesHome) '.claude' }
-    $projects = Join-Path $config 'projects'
-    if (-not [IO.Directory]::Exists($projects)) { return }
-    $mark = Join-Path $Here 'converted'
-    $since = $mark
-    if (-not [IO.File]::Exists($since)) { $since = Join-Path $Here 'spool' }
-    $keep = { param($name) $name.EndsWith('.jsonl', [StringComparison]::Ordinal) -and $name -cne 'journal.jsonl' }
-    foreach ($src in (Get-FunesFiles $projects $keep ([IO.File]::GetLastWriteTimeUtc($since)))) {
-        if (Test-FunesSamePath $src $named) { continue }
-        if (-not (Convert-ClaudeOne $src)) { Remove-FunesFile $stamp }
-    }
-    if ([IO.File]::Exists($stamp)) { Move-FunesFile $stamp $mark }
-}
-
-function Remove-FunesFile([string]$path) {
-    try { if ([IO.File]::Exists($path)) { [IO.File]::Delete($path) } } catch {}
-}
-
-function Move-FunesFile([string]$from, [string]$to) {
-    try {
-        if ([IO.File]::Exists($to)) { [IO.File]::Delete($to) }
-        [IO.File]::Move($from, $to)
-    } catch {}
-}
-
-# An empty file, stamped now.
-function New-FunesStamp([string]$path) {
-    [IO.File]::WriteAllBytes($path, [byte[]]@())
-    [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::UtcNow)
-}
-
-# The memory `setup add` recorded beside this script, empty when it was handed none.
-function Get-FunesBoundMemory {
-    $file = Join-Path $Here 'memory'
-    if (-not [IO.File]::Exists($file)) { return '' }
-    try { $lines = [IO.File]::ReadAllLines($file) } catch { return '' }
-    if (-not $lines.Count) { return '' }
-    return ($lines[0] -replace '\s', '')
-}
+# The memory this host is bound to, '' for the local memory. `setup.ps1 add` records it, and
+# `funes bind` runs `setup.ps1 add` again.
+function Get-FunesBoundMemory { return (Get-FunesRecord 'memory') -replace '\s', '' }
 
 # Push what the local memory holds to the memory `$memory`. A first push to a memory this index
 # shares no chunks with is refused off a terminal. funes does it once, interactively, when it binds
@@ -233,11 +154,31 @@ function Invoke-FunesPush([string]$memory) {
     else { Write-FunesLog "push: FAILED (exit $rc)" }
 }
 
-# The boundary's second half: index the turns into the memory, waiting out a per-turn worker that
-# may still hold its lock, then push them to the memory `setup add` recorded beside this script. A
-# push after an index that never went through misses the last turns, so it leaves the `pushed`
-# stamp as it was, and the next turn that indexes pushes them.
-function Invoke-FunesPublish {
+# A turn: index, then push to the bound memory once the last push is `$PushEvery` minutes old, as a
+# session can end without SessionEnd firing (a window closed, a host disconnected).
+# - No push after a failed index: it would miss this turn.
+# - The `pushed` stamp is taken whatever the push's outcome, so a failed push waits too.
+# - Two runs may both push: funes lets one through.
+function Invoke-FunesTurn {
+    Write-FunesLog "index[$Harness]: start"
+    $rc = Invoke-Funes @('index', '--harness', $Harness)
+    if ($rc -ne 0) {
+        Write-FunesLog "index[$Harness]: FAILED (exit $rc)"
+        return
+    }
+    Write-FunesLog "index[$Harness]: ok"
+    $memory = Get-FunesBoundMemory
+    if (-not $memory) { return }
+    $pushed = Join-Path $FunesRecords 'pushed'
+    if ([IO.File]::Exists($pushed) -and [IO.File]::GetLastWriteTimeUtc($pushed) -gt [DateTime]::UtcNow.AddMinutes(-$PushEvery)) { return }
+    New-FunesStamp $pushed
+    Invoke-FunesPush $memory
+}
+
+# A session boundary: index, retrying while a turn's worker holds the memory lock, then push to the
+# bound memory. A push after a failed index misses the last turns, so it leaves the `pushed` stamp
+# alone, and the next turn that indexes pushes them.
+function Invoke-FunesBoundary {
     $indexed = $false
     for ($attempt = 1; $attempt -le 5; $attempt++) {
         if ((Invoke-Funes @('index', '--harness', $Harness)) -eq 0) {
@@ -253,76 +194,33 @@ function Invoke-FunesPublish {
         Write-FunesLog 'push: skipped (no memory bound)'
         return
     }
-    if ($indexed) { New-FunesStamp (Join-Path $Here 'pushed') }
+    if ($indexed) { New-FunesStamp (Join-Path $FunesRecords 'pushed') }
     Invoke-FunesPush $memory
 }
 
+# The worker: convert the transcript the payload names and the stale ones, then index and push, as a
+# turn or, with `--publish`, as a boundary. It takes the payload's file with it.
 function Invoke-FunesWorker([string]$payload, [string]$mode) {
-    # The sweep's next mark, as this run stamps it: named after the process, so runs side by side
-    # never publish each other's, and dropped on exit unless the sweep published it.
-    $stamp = Join-Path $Here "converted.$PID"
+    $stamp = "$FunesMark.$PID"
     try {
-        $script:Funes = Find-Funes
+        . (Join-Path (Split-Path -Parent $Here) 'convert.ps1')
+        $script:Funes = Find-RecordedFunes
         if (-not $script:Funes) {
             Write-FunesLog 'index ABORT: funes not found; skipping.'
             return
         }
-        $script:Spool = ''
-        $record = Join-Path $Here 'spool'
-        if ([IO.File]::Exists($record)) { $script:Spool = ([IO.File]::ReadAllText($record)).Trim() }
+        $script:Spool = Get-FunesRecord 'spool'
         if (-not $script:Spool) {
             Write-FunesLog 'convert ABORT: no spool recorded; re-run `funes add claude`.'
             return
         }
-
-        # SubagentStop carries the sub-agent's own transcript in its own field, and the session's
-        # in `transcript_path`. A reported bug fires the event for internal calls whose file never
-        # exists, which Convert-ClaudeOne skips.
-        $named = ''
-        try {
-            $hookEvent = ConvertFrom-FunesJson ((Read-FunesText $payload))
-            if ($hookEvent -is $script:FunesDict) {
-                if ($hookEvent['transcript_path'] -is [string]) { $named = $hookEvent['transcript_path'] }
-                if ($hookEvent['agent_transcript_path'] -is [string] -and $hookEvent['agent_transcript_path']) { $named = $hookEvent['agent_transcript_path'] }
-            }
-        } catch {}
+        $named = Get-ClaudeNamed $payload
         Set-FunesHubOrigin (Get-ClaudeVersion $named)
-        # Stamped before anything is converted, the named transcript included: what is written while
-        # this run reads, such as a sub-agent's last turns after its SubagentStop fired, is newer
-        # than the mark it leaves and is swept next turn. A failed conversion drops the stamp: the
-        # mark stays where it was, and the next sweep tries again.
         New-FunesStamp $stamp
         if (-not (Convert-ClaudeOne $named)) { Remove-FunesFile $stamp }
         Convert-ClaudeStale $named $stamp
-
-        if ($mode -ceq '--publish') {
-            Invoke-FunesPublish
-            return
-        }
-
-        Write-FunesLog "index[$Harness]: start"
-        $rc = Invoke-Funes @('index', '--harness', $Harness)
-        if ($rc -ne 0) {
-            Write-FunesLog "index[$Harness]: FAILED (exit $rc)"
-            # A push now would miss this turn, and its stamp would hold the turn back `$PushEvery`
-            # minutes more. The next turn that indexes pushes it.
-            return
-        }
-        Write-FunesLog "index[$Harness]: ok"
-
-        # A session can stop without its end firing (a conversation switched away, a window
-        # closed, a host disconnected), so a turn publishes too, once the last push is `$PushEvery`
-        # minutes old. The `pushed` stamp says when the last push after a successful index started,
-        # whatever the push's outcome, so a failed push waits `$PushEvery` minutes rather than
-        # retrying at every turn. Runs side by side may both push: funes lets one through and the
-        # other steps aside.
-        $memory = Get-FunesBoundMemory
-        $pushed = Join-Path $Here 'pushed'
-        if ($memory -and -not ([IO.File]::Exists($pushed) -and
-                [IO.File]::GetLastWriteTimeUtc($pushed) -gt [DateTime]::UtcNow.AddMinutes(-$PushEvery))) {
-            New-FunesStamp $pushed
-            Invoke-FunesPush $memory
-        }
+        if ([IO.File]::Exists($stamp)) { Move-FunesFile $stamp $FunesMark }
+        if ($mode -ceq '--publish') { Invoke-FunesBoundary } else { Invoke-FunesTurn }
     } catch {
         Write-FunesLog "index ABORT: $($_.Exception.Message)"
     } finally {
@@ -331,32 +229,28 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
     }
 }
 
-# Worker mode: the payload's file and the mode are the arguments, and the turn is already over.
-if ($args.Count -ge 2 -and $args[0] -ceq '--worker') {
-    $mode = ''
-    if ($args.Count -ge 3) { $mode = $args[2] }
+# The hook: copy the payload into a file, start the worker on it and return, so a turn never waits
+# on the conversion or the embedder. The payload carries the last assistant message, which can
+# outgrow a command line. Started through the shell, the worker holds none of the hook's handles,
+# so Claude Code sees the hook end at once, and the worker outlives Claude Code. A failed launch is
+# logged: it is not worth failing the turn over.
+function Start-FunesWorker([string]$mode) {
     try {
-        . (Join-Path (Split-Path -Parent $Here) 'convert.ps1')
+        $payload = Join-Path ([IO.Path]::GetTempPath()) ('funes-payload.' + [IO.Path]::GetRandomFileName())
+        $file = [IO.File]::Create($payload)
+        try { [Console]::OpenStandardInput().CopyTo($file) } finally { $file.Dispose() }
+        $line = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" --worker "' + $payload + '"'
+        if ($mode) { $line += ' ' + $mode }
+        Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $line -WindowStyle Hidden -WorkingDirectory $Here
     } catch {
-        Write-FunesLog "convert ABORT: $($_.Exception.Message)"
-        Remove-FunesFile $args[1]
-        exit 0
+        Write-FunesLog "index ABORT: $($_.Exception.Message)"
     }
-    Invoke-FunesWorker $args[1] $mode
-    exit 0
 }
 
-# The payload carries the last assistant message, which can outgrow what a command line holds, so
-# it goes through a file the worker takes with it. A launch that fails is logged: nothing of it is
-# worth failing the turn over.
-try {
-    $payload = Join-Path ([IO.Path]::GetTempPath()) ('funes-payload.' + [IO.Path]::GetRandomFileName())
-    $file = [IO.File]::Create($payload)
-    try { [Console]::OpenStandardInput().CopyTo($file) } finally { $file.Dispose() }
-    $line = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" --worker "' + $payload + '"'
-    if ($args.Count -ge 1) { $line += ' ' + $args[0] }
-    Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $line -WindowStyle Hidden -WorkingDirectory $Here
-} catch {
-    Write-FunesLog "index ABORT: $($_.Exception.Message)"
+# Entry point: `--worker <payload> [--publish]` runs the worker, anything else is the hook.
+if ($args.Count -ge 2 -and $args[0] -ceq '--worker') {
+    Invoke-FunesWorker $args[1] $args[2]
+} else {
+    Start-FunesWorker $args[0]
 }
 exit 0

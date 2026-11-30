@@ -105,7 +105,7 @@ try {
     # Trusting the hooks pins a hash of the plugin's contents, so the walk leaves nothing in the
     # plugin beyond what the hooks read.
     $listed = @(Get-ChildItem -LiteralPath (Join-Path $plugin 'scripts') | ForEach-Object { $_.Name } | Sort-Object) -join ' '
-    if ($listed -cne 'funes-bin funes-index.ps1 funes-index.sh memory spool') { Fail "the walk wrote beside the scripts: $listed" }
+    if ($listed -cne 'common.ps1 funes-bin funes-index.ps1 funes-index.sh memory spool') { Fail "the walk wrote beside the scripts: $listed" }
     $expected = "plugin marketplace add $marketplace`nplugin add funes@huggingface`n" +
         "mcp add funes --env HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex -- funes mcp acme/kb`n"
     if ((Read-Text $log) -cne $expected) { Fail "codex was asked:`n$(Read-Text $log)" }

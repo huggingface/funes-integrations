@@ -1,12 +1,10 @@
-// pi's automation: advance funes's index over this agent's spool and, at a session boundary,
-// publish it. The extension converts each turn itself, then starts this worker detached on the JS
-// runtime pi runs on, so the work needs no shell, on any platform, and nothing here waits on a
-// hook.
+// pi's automation: index this agent's spool and, at a session boundary, publish it. The extension
+// converts each turn itself, then starts this worker detached on the JS runtime pi runs on.
 //
-//   funes-index.mjs [MEMORY]            per turn: index and, if that went through, push to MEMORY
-//                                       once the last push is `PUSH_EVERY_MS` old
-//   funes-index.mjs --publish [MEMORY]  at a boundary: index, waiting out a per-turn run that still
-//                                       holds the memory lock, then push to MEMORY
+//   funes-index.mjs [MEMORY]            a turn: index, then push to MEMORY once the last push is
+//                                       `PUSH_EVERY_MS` old
+//   funes-index.mjs --publish [MEMORY]  a boundary: index, waiting out a turn's run that holds the
+//                                       memory lock, then push to MEMORY
 //
 // No locking: `funes` serializes local-memory writes itself. A per-turn run that loses the lock
 // exits non-zero and is logged, and the next turn re-sweeps the same content (indexing is
@@ -99,9 +97,10 @@ function pushedRecently() {
   }
 }
 
-// A push after an index that never went through misses the last turns, so it leaves the `pushed`
-// stamp as it was, and the next turn that indexes pushes them.
-async function publish(memory) {
+// A session boundary: index, retrying while a turn's run holds the memory lock, then push to
+// `memory`. A push after a failed index misses the last turns, so it leaves the `pushed` stamp
+// alone, and the next turn that indexes pushes them.
+async function boundary(memory) {
   let indexed = false;
   for (let attempt = 1; attempt <= 5; attempt++) {
     if ((await funes("index", "--harness", HARNESS)) === 0) {
@@ -120,18 +119,18 @@ async function publish(memory) {
   await push(memory);
 }
 
-// A session can stop without its end firing (a process killed, a host disconnected), so a turn
-// publishes too, once the last push is `PUSH_EVERY_MS` old. Not after a failed index: that push
-// would miss the turn, and its stamp would hold the turn back `PUSH_EVERY_MS` more. The stamp says
-// when the last push after a successful index started, whatever the push's outcome, so a failed
-// push waits `PUSH_EVERY_MS` rather than retrying at every turn. Runs side by side may both push:
-// funes lets one through and the other steps aside.
+// A turn: index, then push to `memory` once the last push is `PUSH_EVERY_MS` old, as a session can
+// stop without its end firing (a process killed, a host disconnected).
+// - No push after a failed index: it would miss this turn.
+// - The `pushed` stamp is taken whatever the push's outcome, so a failed push waits too.
+// - Two runs may both push: funes lets one through.
 async function turn(memory) {
   if (!(await index()) || !memory || pushedRecently()) return;
   stamp();
   await push(memory);
 }
 
+// Entry point: `--publish [MEMORY]` is a boundary, anything else a turn.
 if (!FUNES) log("index ABORT: funes not found; skipping.");
-else if (process.argv[2] === "--publish") await publish(process.argv[3]);
+else if (process.argv[2] === "--publish") await boundary(process.argv[3]);
 else await turn(process.argv[2]);
