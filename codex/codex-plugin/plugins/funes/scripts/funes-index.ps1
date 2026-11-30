@@ -26,7 +26,8 @@ try { [void][IO.Directory]::CreateDirectory($Data) } catch {}
 # One line into the log, appended whole: workers side by side share it.
 function Write-FunesLog([string]$text) {
     $offset = [DateTimeOffset]::Now
-    $line = $offset.ToString("yyyy-MM-dd'T'HH:mm:ss") + $offset.ToString('zzz').Replace(':', '') + ' ' + $text + "`n"
+    $invariant = [Globalization.CultureInfo]::InvariantCulture
+    $line = $offset.ToString("yyyy-MM-dd'T'HH:mm:ss", $invariant) + $offset.ToString('zzz', $invariant).Replace(':', '') + ' ' + $text + "`n"
     Add-FunesLogText $line
 }
 
