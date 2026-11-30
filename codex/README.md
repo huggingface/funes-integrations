@@ -23,10 +23,7 @@ change to a funes hook or to the memory bound, and never because the hooks ran: 
 
 ## Platforms
 
-Officially supported on macOS and Linux, WSL2 included, and on Windows. There funes runs
-`setup.ps1`, and the hooks and the converter run on Windows PowerShell 5.1, which every Windows has:
-the plugin needs neither Git for Windows nor jq. Each hook carries its command for Windows in
-`commandWindows`, which Codex runs in place of `command` there.
+Officially supported on macOS, Linux (WSL2 included) and Windows.
 
 ## Install
 
@@ -50,7 +47,7 @@ and gone from the memory since has the whole history read again.
 On macOS and Linux, an install from before the plugin is cleared on sight: its skill and scripts
 go, and its entries come out of Codex's own `hooks.json`. Hooks of your own in that file stay, and
 the file goes only once nothing is left in it. Without `jq` to do that, the file is left as it is
-and named. No such install ever ran on Windows.
+and named.
 
 ## Remove
 

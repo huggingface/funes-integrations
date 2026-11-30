@@ -17,10 +17,7 @@ reading surrounding turns, and checking the indexing backlog when recent work is
 
 ## Platforms
 
-Officially supported on macOS and Linux, WSL2 included, and on Windows. There funes runs
-`setup.ps1`, and the hooks and the converter run on Windows PowerShell 5.1, which every Windows has:
-the plugin needs neither Git for Windows nor jq. Its hooks start Windows PowerShell with no shell
-between, whether or not Claude Code found Git Bash.
+Officially supported on macOS, Linux (WSL2 included) and Windows.
 
 ## Install
 

@@ -20,9 +20,7 @@ this repository's [README](../README.md#how-the-bundles-automate).
 
 ## Platforms
 
-Officially supported on macOS and Linux, WSL2 included, and on Windows, where funes runs
-`setup.ps1` with Windows PowerShell. Everywhere, the extension indexes through a worker it starts on
-the JS runtime pi itself runs on, so no shell is involved on any platform.
+Officially supported on macOS, Linux (WSL2 included) and Windows.
 
 ## Install
 
