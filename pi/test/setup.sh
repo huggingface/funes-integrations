@@ -61,6 +61,12 @@ rm "$tmp/bin/node" "$FUNES_HOME/spool/pi/session.funes.jsonl"
 [ ! -e "$dir/memory" ] || fail "the memory file was left stale"
 grep -q "no JS runtime" "$tmp/add.err" || fail "the seed did not say it was left pending: $(cat "$tmp/add.err")"
 [ "$(cat "$dir/seed-pending")" = "$sessions" ] || fail "the history was not left for the extension"
+# Deno, as the only JS runtime, runs a script only given `run` and the permissions it needs.
+printf '#!/bin/sh\n[ "$1 $2" = "run --allow-all" ] || exit 1\nshift 2\nexec "%s" "$@"\n' "$node" >"$tmp/bin/deno"
+chmod +x "$tmp/bin/deno"
+"$setup" add >/dev/null || fail "add failed to seed with deno"
+[ -f "$FUNES_HOME/spool/pi/session.funes.jsonl" ] && [ ! -e "$dir/seed-pending" ] || fail "deno did not seed the history"
+rm "$tmp/bin/deno"
 
 : >"$dir/scripts/pushed"
 : >"$FUNES_TEST_CLI_LOG"

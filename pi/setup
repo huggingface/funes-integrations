@@ -48,7 +48,8 @@ seed() {
     [ -d "$sessions" ] || return 0
     for js in node bun deno; do
         if command -v "$js" >/dev/null 2>&1; then
-            "$js" "$HERE/convert.mjs" "$sessions" "$spool" >/dev/null
+            case $js in deno) set -- run --allow-all ;; *) set -- ;; esac
+            "$js" "$@" "$HERE/convert.mjs" "$sessions" "$spool" >/dev/null
             rm -f "$HERE/seed-pending"
             return 0
         fi
