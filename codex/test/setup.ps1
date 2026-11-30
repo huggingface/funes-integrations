@@ -76,10 +76,10 @@ try {
     }
 
     # The hooks, as Codex reads them on Windows: each event's command for it.
-    function Get-Hook([string]$event) {
+    function Get-Hook([string]$hookEvent) {
         $all = $script:FunesJson.DeserializeObject((Read-Text $hooks))['hooks']
-        if (-not $all.ContainsKey($event)) { return '' }
-        return $all[$event][0]['hooks'][0]['commandWindows']
+        if (-not $all.ContainsKey($hookEvent)) { return '' }
+        return $all[$hookEvent][0]['hooks'][0]['commandWindows']
     }
 
     $out = Invoke-Setup @('add', 'acme/kb')
@@ -97,6 +97,8 @@ try {
     if ((Read-Text $hooks).Contains('acme/kb')) { Fail 'the memory is in the hook command' }
     if ((Read-Text (Join-Path $plugin 'scripts\memory')) -cne "acme/kb`n") { Fail 'no memory file' }
     if ((Read-Text (Join-Path $plugin 'scripts\spool')) -cne "$spool`n") { Fail 'the spool is not recorded' }
+    # The funes funes handed, for the hooks to run too.
+    if ((Read-Text (Join-Path $plugin 'scripts\funes-bin')) -cne "funes`n") { Fail 'the funes to run is not recorded' }
     $seeded = "$spool/rollout-seed.funes.jsonl"
     if (-not (Test-File $seeded)) { Fail 'the history was not seeded' }
     $mark = Join-Path $data 'converted'
@@ -104,7 +106,7 @@ try {
     # Trusting the hooks pins a hash of the plugin's contents, so the walk leaves nothing in the
     # plugin beyond what the hooks read.
     $listed = @(Get-ChildItem -LiteralPath (Join-Path $plugin 'scripts') | ForEach-Object { $_.Name } | Sort-Object) -join ' '
-    if ($listed -cne 'funes-index.ps1 funes-index.sh memory spool') { Fail "the walk wrote beside the scripts: $listed" }
+    if ($listed -cne 'funes-bin funes-index.ps1 funes-index.sh memory spool') { Fail "the walk wrote beside the scripts: $listed" }
     $expected = "plugin marketplace add $marketplace`nplugin add funes@huggingface`n" +
         "mcp add funes --env HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex -- funes mcp acme/kb`n"
     if ((Read-Text $log) -cne $expected) { Fail "codex was asked:`n$(Read-Text $log)" }
@@ -172,8 +174,12 @@ try {
     if (@(Get-ChildItem -LiteralPath $data | Where-Object { $_.Name -like 'converted.*' }).Count) { Fail 'the walk left its stamp behind' }
     Remove-Item -LiteralPath $unreadable
 
-    # Re-run to bind the local memory: the file goes, and so do the boundary hooks.
+    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. With a funes
+    # pinned, the hooks are to run that one.
+    $env:FUNES_BIN = Join-Path $tmp 'pinned dir\funes.exe'
     [void](Invoke-Setup @('add'))
+    if ((Read-Text (Join-Path $plugin 'scripts\funes-bin')) -cne "$($env:FUNES_BIN)`n") { Fail 'the pinned funes is not recorded for the hooks' }
+    $env:FUNES_BIN = 'funes'
     if (Test-File (Join-Path $plugin 'scripts\memory')) { Fail 'the memory file was left stale' }
     if (Get-Hook 'SessionEnd') { Fail 'a local install publishes' }
 
@@ -185,6 +191,7 @@ try {
     if (Test-Path -LiteralPath $spool) { Fail 'the spool stays' }
     if (Test-Path -LiteralPath $data) { Fail "the plugin's data directory stays" }
     if (Test-File (Join-Path $plugin 'scripts\spool')) { Fail 'the spool record stays' }
+    if (Test-File (Join-Path $plugin 'scripts\funes-bin')) { Fail 'the record of the funes to run stays' }
     if ((Read-Text (Join-Path $userHome '.funes\memory\chunks.lance\keep')) -cne 'memory') { Fail 'the memory was touched' }
     $expected = "mcp remove funes`nplugin remove funes@huggingface`nplugin marketplace remove huggingface`n"
     if ((Read-Text $log) -cne $expected) { Fail "codex was asked:`n$(Read-Text $log)" }

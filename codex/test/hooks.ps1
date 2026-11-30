@@ -248,6 +248,19 @@ function Convert-CodexRollout([string]$src, [string]$out) {
         Fail 'the rollout named after the session the payload carried was not converted'
     }
 
+    # The funes `setup.ps1` recorded, pinned off PATH, is the one the worker runs.
+    $pinned = Join-Path $tmp 'pinned dir'
+    [void][IO.Directory]::CreateDirectory($pinned)
+    Copy-Item -LiteralPath (Join-Path $bin 'funes.exe') -Destination $pinned
+    Write-Text (Join-Path $scripts 'funes-bin') ((Join-Path $pinned 'funes.exe') + "`n")
+    Write-Text $log ''
+    $env:PATH = Get-FunesTestPath ''
+    Invoke-Fire
+    $env:PATH = Get-FunesTestPath $bin
+    Remove-Item -LiteralPath (Join-Path $scripts 'funes-bin')
+    if ((Read-Text $log) -notmatch 'index --harness codex') { Fail "the pinned funes did not run:`n$(Read-Text (Join-Path $data 'funes-sync.log'))" }
+    Write-Text $log ''
+
     # A run Codex hands no directory keeps its state where Codex has the plugin's data, which is
     # where the walk `setup.ps1 add` makes leaves the mark the sweeps share.
     Wait-Tick

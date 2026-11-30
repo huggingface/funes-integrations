@@ -69,6 +69,13 @@ function Remove-ClaudePath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
+# The funes funes handed this script, as the hooks are to run it: a pinned path made whole against
+# the directory funes ran in, since the hooks run elsewhere; else the name, which they look for.
+function Get-FunesPin {
+    if ($Funes -match '[\\/]' -and -not [IO.Path]::IsPathRooted($Funes)) { return [IO.Path]::GetFullPath($Funes) }
+    return $Funes
+}
+
 # funes as a program to start, or $null when there is none.
 function Resolve-Funes {
     if ([IO.Path]::IsPathRooted($Funes)) { if ([IO.File]::Exists($Funes)) { return $Funes } else { return $null } }
@@ -258,6 +265,7 @@ function Add-Claude([string]$memory) {
     $spool = Get-ClaudeSpool
     [void][IO.Directory]::CreateDirectory($spool)
     Set-ClaudeRecord 'spool' $spool
+    Set-ClaudeRecord 'funes-bin' (Get-FunesPin)
     Invoke-ClaudeSeed $spool
 
     if (-not (Test-Claude)) {
@@ -308,7 +316,7 @@ function Remove-Claude {
     # a re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no longer
     # serves.
     Remove-ClaudePath (Get-ClaudeSpool)
-    foreach ($name in 'spool', 'converted', 'indexed', 'pushed') { Remove-ClaudePath (Join-Path $Scripts $name) }
+    foreach ($name in 'spool', 'funes-bin', 'converted', 'indexed', 'pushed') { Remove-ClaudePath (Join-Path $Scripts $name) }
 
     if (-not (Test-Claude)) {
         Write-Output '`claude` is not on PATH: the plugin files were removed. Once it is, remove the registrations manually:'

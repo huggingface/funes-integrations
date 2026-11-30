@@ -67,6 +67,13 @@ function Remove-CodexPath([string]$path) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
+# The funes funes handed this script, as the hooks are to run it: a pinned path made whole against
+# the directory funes ran in, since the hooks run elsewhere; else the name, which they look for.
+function Get-FunesPin {
+    if ($Funes -match '[\\/]' -and -not [IO.Path]::IsPathRooted($Funes)) { return [IO.Path]::GetFullPath($Funes) }
+    return $Funes
+}
+
 # funes as a program to start, or $null when there is none.
 function Resolve-Funes {
     if ([IO.Path]::IsPathRooted($Funes)) { if ([IO.File]::Exists($Funes)) { return $Funes } else { return $null } }
@@ -244,6 +251,7 @@ function Add-Codex([string]$memory) {
     $spool = Get-CodexSpool
     [void][IO.Directory]::CreateDirectory($spool)
     [IO.File]::WriteAllText((Join-Path $Scripts 'spool'), "$spool`n", $Utf8)
+    [IO.File]::WriteAllText((Join-Path $Scripts 'funes-bin'), "$(Get-FunesPin)`n", $Utf8)
     Invoke-CodexSeed $spool
 
     if (-not (Test-Codex)) {
@@ -294,6 +302,7 @@ function Remove-Codex {
     Remove-CodexPath (Get-CodexSpool)
     Remove-CodexPath $DataDir
     Remove-CodexPath (Join-Path $Scripts 'spool')
+    Remove-CodexPath (Join-Path $Scripts 'funes-bin')
 
     if (-not (Test-Codex)) {
         Write-Output '`codex` is not on PATH: the plugin files were removed. Once it is, remove the registrations manually:'

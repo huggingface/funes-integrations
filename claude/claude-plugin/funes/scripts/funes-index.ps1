@@ -53,17 +53,30 @@ function Get-FunesHome {
     return [Environment]::GetFolderPath('UserProfile')
 }
 
-# funes, from the absolute entries of PATH, then the directory its installer puts it in: a hook can
-# run with a minimal PATH, launched from an IDE. A relative entry would be read against the
-# directory the agent works in, so none is.
+# funes: the one `setup.ps1` was handed, recorded beside this script, when that is a path. Else the
+# name it was handed, `funes` unless pinned otherwise, in the absolute entries of PATH, then in the
+# directory funes's installer uses: a hook can run with a minimal PATH, launched from an IDE. A
+# relative entry would be read against the directory the agent works in, so none is.
 function Find-Funes {
+    $name = 'funes'
+    $record = Join-Path $Here 'funes-bin'
+    if ([IO.File]::Exists($record)) {
+        $pin = ([IO.File]::ReadAllText($record)).Trim()
+        if ($pin -and [IO.Path]::IsPathRooted($pin)) {
+            if ([IO.File]::Exists($pin)) { return $pin }
+            Write-FunesLog "funes pinned at $pin is gone; looking for funes on PATH"
+        } elseif ($pin) {
+            $name = $pin
+        }
+    }
+    if (-not [IO.Path]::HasExtension($name)) { $name += '.exe' }
     foreach ($dir in ($env:PATH -split ';')) {
         $dir = $dir.Trim().Trim('"')
         if ($dir -notmatch '^([A-Za-z]:[\\/]|\\\\)') { continue }
-        try { $exe = [IO.Path]::Combine($dir, 'funes.exe') } catch { continue }
+        try { $exe = [IO.Path]::Combine($dir, $name) } catch { continue }
         if ([IO.File]::Exists($exe)) { return $exe }
     }
-    $exe = [IO.Path]::Combine((Get-FunesHome), '.local', 'bin', 'funes.exe')
+    $exe = [IO.Path]::Combine((Get-FunesHome), '.local', 'bin', $name)
     if ([IO.File]::Exists($exe)) { return $exe }
     return $null
 }

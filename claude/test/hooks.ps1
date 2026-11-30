@@ -160,6 +160,18 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     if ($converted -ne 1) { Fail "a transcript the payload spelled otherwise was converted $converted times:`n$(Read-Text $agentLog)" }
     Write-Text $log ''
 
+    # The funes `setup.ps1` recorded, pinned off PATH, is the one the worker runs.
+    $pinned = Join-Path $tmp 'pinned dir'
+    [void][IO.Directory]::CreateDirectory($pinned)
+    Copy-Item -LiteralPath (Join-Path $bin 'funes.exe') -Destination $pinned
+    Write-Text (Join-Path $scripts 'funes-bin') ((Join-Path $pinned 'funes.exe') + "`n")
+    $env:PATH = Get-FunesTestPath ''
+    Invoke-Fire
+    $env:PATH = Get-FunesTestPath $bin
+    Remove-Item -LiteralPath (Join-Path $scripts 'funes-bin')
+    if ((Read-Text $log) -notmatch 'index --harness claude') { Fail "the pinned funes did not run:`n$(Read-Text $agentLog)" }
+    Write-Text $log ''
+
     # A boundary: what was written since is converted first, then the index and the push to the
     # memory recorded beside the scripts.
     Wait-Tick

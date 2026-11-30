@@ -73,10 +73,10 @@ try {
     }
 
     # The hooks, as Claude Code reads them: each event's command and arguments.
-    function Get-Hook([string]$event) {
+    function Get-Hook([string]$hookEvent) {
         $all = $script:FunesJson.DeserializeObject((Read-Text $hooks))['hooks']
-        if (-not $all.ContainsKey($event)) { return '' }
-        $hook = $all[$event][0]['hooks'][0]
+        if (-not $all.ContainsKey($hookEvent)) { return '' }
+        $hook = $all[$hookEvent][0]['hooks'][0]
         return $hook['command'] + ' ' + [string]::Join(' ', $hook['args'])
     }
 
@@ -98,6 +98,8 @@ try {
     if ((Read-Text $hooks).Contains('acme/kb')) { Fail 'the memory is in the hook command' }
     if ((Read-Text (Join-Path $scripts 'memory')) -cne "acme/kb`n") { Fail 'no memory file' }
     if ((Read-Text (Join-Path $scripts 'spool')) -cne "$spool`n") { Fail "the spool is not recorded: $(Read-Text (Join-Path $scripts 'spool'))" }
+    # The funes funes handed, for the hooks to run too.
+    if ((Read-Text (Join-Path $scripts 'funes-bin')) -cne "funes`n") { Fail 'the funes to run is not recorded' }
     $seeded = "$spool/session.funes.jsonl"
     if (-not (Test-File $seeded)) { Fail 'the history was not seeded' }
     if (Test-File "$spool/journal.funes.jsonl") { Fail "a workflow's journal was converted" }
@@ -185,8 +187,12 @@ try {
     [void](Invoke-Setup @('add', 'acme/kb'))
     if ([IO.File]::ReadAllLines($seeded).Count -ne 5) { Fail 'a session no listing names left its queued messages out' }
 
-    # Re-run to bind the local memory: the file goes, and so do the boundary hooks.
+    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. With a funes
+    # pinned, the hooks are to run that one.
+    $env:FUNES_BIN = Join-Path $tmp 'pinned dir\funes.exe'
     [void](Invoke-Setup @('add'))
+    if ((Read-Text (Join-Path $scripts 'funes-bin')) -cne "$($env:FUNES_BIN)`n") { Fail 'the pinned funes is not recorded for the hooks' }
+    $env:FUNES_BIN = 'funes'
     if (Test-File (Join-Path $scripts 'memory')) { Fail 'the memory file was left stale' }
     if (Get-Hook 'SessionEnd') { Fail 'a local install publishes' }
 
@@ -197,7 +203,7 @@ try {
     Write-Text $log ''
     [void](Invoke-Setup @('remove'))
     if (Test-Path -LiteralPath $spool) { Fail 'the spool stays' }
-    foreach ($name in 'spool', 'indexed', 'converted', 'pushed') {
+    foreach ($name in 'spool', 'funes-bin', 'indexed', 'converted', 'pushed') {
         if (Test-File (Join-Path $scripts $name)) { Fail "the $name record stays" }
     }
     if ((Read-Text (Join-Path $userHome '.funes\memory\chunks.lance\keep')) -cne 'memory') { Fail 'the memory was touched' }
