@@ -1,30 +1,23 @@
 #!/bin/sh
 # funes's Codex integration: register `funes mcp` as an MCP server, and install a plugin carrying
 # the skill Codex lists before any tool is loaded and the hooks that index each turn and, with a
-# memory bound, publish at session boundaries. Codex writes its own config.toml; funes never does.
+# memory bound, publish at session boundaries. Codex writes its own config.toml. funes never does.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-# The marketplace root — the plugin itself sits at plugins/funes, where the marketplace points.
+# The marketplace root: the plugin itself sits at plugins/funes, where the marketplace points.
 PLUGIN_ROOT="$HERE/codex-plugin"
 PLUGIN_DIR="$PLUGIN_ROOT/plugins/funes"
 PLUGIN_ID="funes@huggingface"
 MARKETPLACE="huggingface"
-
-# Where an install before the plugin put funes's files. Codex answers `CODEX_HOME` itself and its
-# default lands in `$HOME/.codex`, which is where that install wrote too.
-CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
-
-# Where Codex keeps the plugin's data, `<plugin>-<marketplace>` under its home, and names to the
-# hooks as PLUGIN_DATA: what the hooks write, and the mark and rows the walk below shares with their
-# sweeps. It lies outside the plugin, whose whole contents Codex pins when the hooks are trusted.
-DATA_DIR="$CODEX_DIR/plugins/data/funes-huggingface"
 
 FUNES="${FUNES_BIN:-funes}"
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.
 MCP_ENV="HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex"
+
+. "$PLUGIN_DIR/scripts/common.sh"
 
 usage() {
     echo "usage: setup add [MEMORY] | setup remove" >&2
@@ -35,13 +28,13 @@ have_codex() {
     command -v codex >/dev/null 2>&1
 }
 
-# The directory funes drains for this agent. funes hands us its home and our id; the hook sees
+# The directory funes drains for this agent. funes hands us its home and our id. The hook sees
 # neither, so the resolved path is written beside it.
 spool_dir() {
     printf '%s/spool/%s\n' "${FUNES_HOME:-$HOME/.funes}" "${FUNES_AGENT_ID:-codex}"
 }
 
-# Codex's sessions are JSONL that has to become funes's own, which needs a JSON parser; POSIX sh has
+# Codex's sessions are JSONL that has to become funes's own, which needs a JSON parser. POSIX sh has
 # none and Codex ships a single Rust binary, so the converter needs jq and there is nothing to
 # capture without it. Refuse before touching anything rather than install an integration that can
 # never index.
@@ -66,9 +59,9 @@ require_jq() {
     fi
 }
 
-# What the local memory holds, as `<session id> <stamp of its last indexed turn>` lines: the end of
-# each `funes sessions` row, walked a page at a time from the offset each page names. A funes whose
-# rows carry no span (before 1.9.0), or none to ask, lists nothing.
+# What the local memory holds, as `<session id> <stamp of its last indexed turn>` lines, from the
+# `funes sessions` listing, a page at a time. A funes that lists no span (before 1.9.0), or none to
+# ask, gives none.
 indexed() {
     offset=0
     while [ -n "$offset" ]; do
@@ -93,31 +86,25 @@ lost() {
     awk 'FILENAME == ARGV[1] { held[$1]; next } !($1 in held) { lost = 1 } END { exit !lost }' "$2" "$1"
 }
 
-# Convert the rollouts Codex has already written, so recall reaches them before the next turn. What
-# the memory holds stays in the plugin's data directory, for the next walk to tell what it lost.
-#
-# The walk shares the mark the hooks' sweeps keep: every rollout older than it was converted as it
-# stands, by the walk that stamped it or by a sweep since. So a re-run reads the rollouts newer than
-# the mark alone, and converts each unless its last turn is one the memory holds. Every rollout is
-# read when there is no mark, or when a session the rows of the last walk list is gone from the
-# memory (one rebuilt since). Like a sweep, the walk stamps its mark before it reads anything, and
-# keeps it only when every conversion succeeded.
+# Convert the rollouts Codex has already written, so recall reaches them before the next turn, and
+# keep the memory's rows in the plugin's data directory, for the next run to tell what the memory
+# lost. A re-run reads only the rollouts newer than the `converted` mark, and skips one whose last
+# turn the memory holds. It reads them all when there is no mark yet, or when the memory lost a
+# session the last rows listed (a memory rebuilt since).
 seed() {
     spool=$1
-    sessions="$CODEX_DIR/sessions"
-    [ -d "$sessions" ] || return 0
-    rows="$DATA_DIR/indexed"
-    mark="$DATA_DIR/converted"
-    stamp="$mark.$$"
+    [ -d "$SESSIONS" ] || return 0
+    rows="$DATA/indexed"
+    stamp="$MARK.$$"
     work=$(mktemp -d)
     trap 'rm -rf "$work" "$stamp" "$rows.new"' EXIT INT TERM
-    mkdir -p "$DATA_DIR"
+    mkdir -p "$DATA"
     indexed >"$rows.new"
     : >"$stamp"
-    if [ -e "$mark" ] && [ -f "$rows" ] && ! lost "$rows" "$rows.new"; then
-        find "$sessions" -name 'rollout-*.jsonl' -newer "$mark"
+    if [ -e "$MARK" ] && [ -f "$rows" ] && ! lost "$rows" "$rows.new"; then
+        rollouts "$MARK"
     else
-        find "$sessions" -name 'rollout-*.jsonl'
+        rollouts
     fi >"$work/rollouts" || true
     mv -f "$rows.new" "$rows"
     while IFS= read -r src; do
@@ -127,14 +114,14 @@ seed() {
         stem=${src##*/}
         "$PLUGIN_DIR/convert" "$src" "$spool/${stem%.jsonl}.funes.jsonl" || rm -f "$stamp"
     done <"$work/rollouts"
-    [ ! -e "$stamp" ] || mv -f "$stamp" "$mark"
+    [ ! -e "$stamp" ] || mv -f "$stamp" "$MARK"
     rm -rf "$work"
     trap - EXIT INT TERM
 }
 
 # The plugin's hooks: a static file per binding, plus the memory in a file the push hook reads. The
 # hook commands never carry the memory, so nothing has to generate JSON and this script needs no
-# interpreter beyond the shell — the only thing a box running Codex is guaranteed to have.
+# interpreter beyond the shell (the only thing a box running Codex is guaranteed to have).
 write_hooks() {
     memory=${1:-}
     if [ -n "$memory" ]; then
@@ -147,11 +134,11 @@ write_hooks() {
 }
 
 # Clear what an install before the plugin left in Codex's own tree. The skill and the scripts are
-# funes's to delete; `hooks.json` is the user's file: funes's entries come out of it, the user's
+# funes's to delete. `hooks.json` is the user's file: funes's entries come out of it, the user's
 # stay, and it goes only once nothing is left. Without jq to do that, the file is left as it is,
 # along with the scripts its entries still run.
 drop_pre_plugin_install() {
-    # `skills` is Codex's own root, so only funes's directory in it goes; the shared tree, which
+    # `skills` is Codex's own root, so only funes's directory in it goes. The shared tree, which
     # every harness implementing the skills standard reads, is funes's own and is pruned when empty.
     rm -rf "$CODEX_DIR/skills/funes" "$HOME/.agents/skills/funes"
     rmdir "$HOME/.agents/skills" "$HOME/.agents" 2>/dev/null || true
@@ -219,8 +206,9 @@ add() {
         echo "\`codex plugin\` couldn't take funes's marketplace — upgrade Codex (funes's hooks ride in a plugin), then run \`funes add codex\` again." >&2
         exit 1
     fi
-    # Installing an installed plugin re-copies the source, so refreshed hooks land without a version
-    # bump; `mcp add` overwrites an existing registration, so a re-run may change the memory.
+    # Installing an installed plugin re-copies the source, so refreshed hooks take effect without a
+    # version bump. `mcp add` overwrites an existing registration, so a re-run may change the
+    # memory.
     codex plugin add "$PLUGIN_ID"
     if [ -n "$memory" ]; then
         codex mcp add funes --env "$MCP_ENV" -- "$FUNES" mcp "$memory"
@@ -234,7 +222,7 @@ add() {
     echo "run \`/hooks\` in Codex to review and trust them — until then Codex skips them."
 }
 
-# Run one `codex` removal. A registration codex has already forgotten is a success; any other
+# Run one `codex` removal. A registration codex has already forgotten is a success. Any other
 # failure keeps its diagnostics rather than claiming a partial uninstall worked.
 forget() {
     absent=$1
@@ -255,7 +243,7 @@ remove() {
     # re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no longer
     # serves. The data directory holds the hooks' log and the mark of their sweeps, nothing a re-add
     # needs.
-    rm -rf "$(spool_dir)" "$DATA_DIR"
+    rm -rf "$(spool_dir)" "$DATA"
     rm -f "$PLUGIN_DIR/scripts/spool"
     drop_pre_plugin_install
 

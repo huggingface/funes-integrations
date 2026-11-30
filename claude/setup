@@ -19,6 +19,9 @@ FUNES="${FUNES_BIN:-funes}"
 # which the hooks add, is left out.
 MCP_ENV="HF_HUB_USER_AGENT_ORIGIN=funes; agent/claude"
 
+RECORDS="$PLUGIN_ROOT/funes/scripts"
+. "$RECORDS/common.sh"
+
 usage() {
     echo "usage: setup add [MEMORY] | setup remove" >&2
     exit 2
@@ -28,13 +31,13 @@ have_claude() {
     command -v claude >/dev/null 2>&1
 }
 
-# The directory funes drains for this agent. funes hands us its home and our id; the hook sees
+# The directory funes drains for this agent. funes hands us its home and our id. The hook sees
 # neither, so the resolved path is written beside it.
 spool_dir() {
     printf '%s/spool/%s\n' "${FUNES_HOME:-$HOME/.funes}" "${FUNES_AGENT_ID:-claude}"
 }
 
-# Claude Code's transcripts are JSONL that has to become funes's own, which needs a JSON parser;
+# Claude Code's transcripts are JSONL that has to become funes's own, which needs a JSON parser.
 # POSIX sh has none and the native installer ships a single binary, so the converter needs jq and
 # there is nothing to capture without it. Refuse before touching anything rather than install an
 # integration that can never index.
@@ -59,9 +62,9 @@ require_jq() {
     fi
 }
 
-# What the local memory holds, as `<session id> <stamp of its last indexed turn> <turn count>` lines:
-# each `funes sessions` row, walked a page at a time from the offset each page names. A row with no
-# span (funes before 1.9.0) gives the session id alone. With no funes to ask, nothing is listed.
+# The rows `convert` numbers sessions by, from the `funes sessions` listing of the local memory, a
+# page at a time. funes before 1.9.0 lists a day where a span would be. With no funes to ask, there
+# are none.
 indexed() {
     offset=0
     while [ -n "$offset" ]; do
@@ -88,37 +91,27 @@ lost() {
 }
 
 # Convert the transcripts Claude Code has already written, so recall reaches them before the next
-# turn. Sub-agent transcripts nest under their session's directory and are picked up by the same
-# walk. The journal a workflow keeps beside its sub-agents holds no turn and is left out. What the
-# memory holds stays beside the scripts, where the converter reads the numbering each session was
-# indexed with.
-#
-# The walk shares the mark the hooks' sweeps keep: every transcript older than it was converted as
-# it stands, by the walk that stamped it or by a sweep since. So a re-run reads the transcripts
-# newer than the mark alone, and converts each unless its last turn is one the memory holds. Every
-# transcript is read when there is no mark, or when a session the rows of the last walk list is
-# gone from the memory (one rebuilt since). Like a sweep, the walk stamps its mark before it reads
-# anything, and keeps it only when every conversion succeeded.
+# turn, and keep the memory's rows in the `indexed` record for the converter. A re-run reads only
+# the transcripts newer than the `converted` mark, and skips one whose last turn the memory holds.
+# It reads them all when there is no mark yet, or when the memory lost a session the last rows
+# listed (a memory rebuilt since).
 seed() {
     spool=$1
-    # Claude Code keeps its transcripts under its config directory, which `CLAUDE_CONFIG_DIR` moves.
-    projects="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects"
-    [ -d "$projects" ] || return 0
-    rows="$PLUGIN_ROOT/funes/scripts/indexed"
-    mark="$PLUGIN_ROOT/funes/scripts/converted"
+    [ -d "$PROJECTS" ] || return 0
+    rows="$RECORDS/indexed"
     # `swept` is the mark of the hooks before this bundle's, which could move past a transcript whose
     # last turns were never converted. While it is there no mark is trusted, and it goes once a
     # walk has read every transcript.
-    legacy="$PLUGIN_ROOT/funes/scripts/swept"
-    stamp="$mark.$$"
+    legacy="$RECORDS/swept"
+    stamp="$MARK.$$"
     work=$(mktemp -d)
     trap 'rm -rf "$work" "$stamp" "$rows.new"' EXIT INT TERM
     indexed >"$rows.new"
     : >"$stamp"
-    if [ -e "$mark" ] && [ ! -e "$legacy" ] && [ -f "$rows" ] && ! lost "$rows" "$rows.new"; then
-        find "$projects" -type f -name '*.jsonl' ! -name journal.jsonl -newer "$mark"
+    if [ -e "$MARK" ] && [ ! -e "$legacy" ] && [ -f "$rows" ] && ! lost "$rows" "$rows.new"; then
+        transcripts "$MARK"
     else
-        find "$projects" -type f -name '*.jsonl' ! -name journal.jsonl
+        transcripts
     fi >"$work/transcripts" || true
     mv -f "$rows.new" "$rows"
     awk 'NF == 3 { print $1, $2 }' "$rows" >"$work/indexed"
@@ -130,7 +123,7 @@ seed() {
         "$PLUGIN_ROOT/funes/convert" --indexed "$rows" "$src" "$spool/${stem%.jsonl}.funes.jsonl" || rm -f "$stamp"
     done <"$work/transcripts"
     if [ -e "$stamp" ]; then
-        mv -f "$stamp" "$mark"
+        mv -f "$stamp" "$MARK"
         rm -f "$legacy"
     fi
     rm -rf "$work"
@@ -139,16 +132,16 @@ seed() {
 
 # The plugin's hooks: a static file per binding, plus the memory in a file the push hook reads. The
 # hook commands never carry the memory, so nothing has to generate JSON and this script needs no
-# interpreter beyond the shell — the only thing a box running Claude Code is guaranteed to have.
+# interpreter beyond the shell (the only thing a box running Claude Code is guaranteed to have).
 write_hooks() {
     memory=${1:-}
     mkdir -p "$PLUGIN_ROOT/funes/hooks"
     if [ -n "$memory" ]; then
         cp "$HERE/hooks-remote.json" "$PLUGIN_ROOT/funes/hooks/hooks.json"
-        printf '%s\n' "$memory" >"$PLUGIN_ROOT/funes/scripts/memory"
+        printf '%s\n' "$memory" >"$RECORDS/memory"
     else
         cp "$HERE/hooks-local.json" "$PLUGIN_ROOT/funes/hooks/hooks.json"
-        rm -f "$PLUGIN_ROOT/funes/scripts/memory"
+        rm -f "$RECORDS/memory"
     fi
 }
 
@@ -170,7 +163,7 @@ add() {
 
     spool=$(spool_dir)
     mkdir -p "$spool"
-    printf '%s\n' "$spool" >"$PLUGIN_ROOT/funes/scripts/spool"
+    printf '%s\n' "$spool" >"$RECORDS/spool"
     seed "$spool"
 
     if ! have_claude; then
@@ -190,7 +183,7 @@ add() {
         exit 1
     fi
     # A plain install is a no-op for an installed plugin and update is version-gated, so refreshed
-    # content lands by uninstalling first.
+    # content takes effect only after an uninstall.
     claude plugin uninstall "$PLUGIN_ID" >/dev/null 2>&1 || true
     claude plugin install "$PLUGIN_ID"
 
@@ -210,7 +203,7 @@ add() {
     fi
 }
 
-# Run one `claude` removal. A registration claude has already forgotten is a success; any other
+# Run one `claude` removal. A registration claude has already forgotten is a success. Any other
 # failure keeps its diagnostics rather than claiming a partial uninstall worked.
 forget() {
     absent=$1
@@ -231,8 +224,7 @@ remove() {
     # a re-add cannot rebuild, and leaving it would have funes keep indexing an agent it no longer
     # serves.
     rm -rf "$(spool_dir)" "$LEGACY"
-    rm -rf "$PLUGIN_ROOT/funes/scripts/spool" "$PLUGIN_ROOT/funes/scripts/converted" "$PLUGIN_ROOT/funes/scripts/indexed" \
-        "$PLUGIN_ROOT/funes/scripts/pushed"
+    rm -rf "$RECORDS/spool" "$MARK" "$RECORDS/indexed" "$RECORDS/pushed"
 
     if ! have_claude; then
         echo "\`claude\` isn't on PATH — the plugin files were removed. Once it is, remove the registrations manually:"
