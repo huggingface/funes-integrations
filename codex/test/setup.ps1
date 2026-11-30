@@ -193,7 +193,14 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $userHome '.funes\memory\chunks.lance'))
     Write-Text (Join-Path $userHome '.funes\memory\chunks.lance\keep') 'memory'
     Write-Text $log ''
-    [void](Invoke-Setup @('remove'))
+    # Run where PLUGIN_DATA names another plugin's data directory, as Codex names it to that plugin's
+    # hooks: that directory is not funes's to remove.
+    $other = Join-Path $tmp 'other plugin data'
+    [void][IO.Directory]::CreateDirectory($other)
+    Write-Text (Join-Path $other 'keep') 'theirs'
+    $env:PLUGIN_DATA = $other
+    try { [void](Invoke-Setup @('remove')) } finally { Remove-Item Env:PLUGIN_DATA }
+    if (-not (Test-File (Join-Path $other 'keep'))) { Fail "another plugin's data directory was removed" }
     if (Test-Path -LiteralPath $spool) { Fail 'the spool stays' }
     if (Test-Path -LiteralPath $data) { Fail "the plugin's data directory stays" }
     if (Test-File (Join-Path $plugin 'scripts\spool')) { Fail 'the spool record stays' }

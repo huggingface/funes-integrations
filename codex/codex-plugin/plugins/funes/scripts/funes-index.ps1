@@ -16,7 +16,10 @@ $PushEvery = 60
 
 . (Join-Path $Here 'common.ps1')
 
-$Data = Get-CodexData
+# The plugin's data directory, as Codex names it to this hook.
+$Data = $env:PLUGIN_DATA
+if (-not $Data) { $Data = Get-CodexData }
+$FunesMark = Join-Path $Data 'converted'
 $Log = Join-Path $Data 'funes-sync.log'
 try { [void][IO.Directory]::CreateDirectory($Data) } catch {}
 

@@ -202,7 +202,12 @@ printf owned >"$codex_dir/hooks/funes-index.sh"
 printf owned >"$codex_dir/hooks/funes-push.sh"
 printf keep >"$codex_dir/hooks/user-hook.sh"
 : >"$FUNES_TEST_CLI_LOG"
-"$setup" remove >/dev/null 2>"$tmp/remove.err"
+# Run where PLUGIN_DATA names another plugin's data directory, as Codex names it to that plugin's
+# hooks: that directory is not funes's to remove.
+mkdir -p "$tmp/other-plugin-data"
+printf theirs >"$tmp/other-plugin-data/keep"
+PLUGIN_DATA="$tmp/other-plugin-data" "$setup" remove >/dev/null 2>"$tmp/remove.err"
+[ -e "$tmp/other-plugin-data/keep" ] || fail "another plugin's data directory was removed"
 jq -e '.hooks.Stop | length == 1' "$codex_dir/hooks.json" >/dev/null || fail "funes's Stop group stays: $(cat "$codex_dir/hooks.json")"
 [ "$(jq -r '.hooks.Stop[0].hooks[0].command' "$codex_dir/hooks.json")" = "make lint" ] || fail "the user's hook went"
 jq -e '.hooks | has("SessionEnd") | not' "$codex_dir/hooks.json" >/dev/null || fail "still publishes: $(cat "$codex_dir/hooks.json")"

@@ -20,6 +20,9 @@ PUSH_EVERY=60
 
 . "$HERE/common.sh"
 
+# The plugin's data directory, as Codex names it to this hook.
+DATA="${PLUGIN_DATA:-$DATA}"
+MARK="$DATA/converted"
 LOG="$DATA/funes-sync.log"
 mkdir -p "$DATA"
 log() { printf '%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$*" >>"$LOG"; }
