@@ -3,8 +3,6 @@
 # session boundaries. funes never edits the user's settings.json.
 #
 #   setup.ps1 add [MEMORY] | setup.ps1 remove
-#
-# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $ErrorActionPreference = 'Stop'
 

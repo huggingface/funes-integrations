@@ -5,8 +5,7 @@
 # With no output path the turns go to stdout. With one, they are written through a temporary file
 # in the same directory and renamed, so a reader never sees a partial file.
 #
-# Dot-sourced, the script only defines its functions. It is ASCII: Windows PowerShell reads a script
-# without a byte-order mark in the system code page.
+# Dot-sourced, the script only defines its functions.
 
 Add-Type -AssemblyName System.Web.Extensions
 

@@ -13,8 +13,7 @@
 # A turn's role says who wrote it: `user` the human (an answered question box included), `assistant`
 # the model, `tool` the output of a call, and `system` Claude Code itself.
 #
-# Dot-sourced, the script only defines its functions. It is ASCII: Windows PowerShell reads a script
-# without a byte-order mark in the system code page.
+# Dot-sourced, the script only defines its functions.
 
 Add-Type -AssemblyName System.Web.Extensions
 

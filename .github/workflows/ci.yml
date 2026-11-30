@@ -50,6 +50,21 @@ jobs:
           TMP: ${{ runner.temp }}
         run: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${{ matrix.id }}/test/run.ps1"
 
+  # Windows PowerShell reads a script without a byte-order mark in the ANSI code page, so every
+  # PowerShell script stays ASCII.
+  ps1-ascii:
+    name: PowerShell scripts are ASCII
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find characters outside printable ASCII
+        run: |
+          ! LC_ALL=C git grep -n '[^[:print:][:space:]]' -- '*.ps1'
+
   hf-traces:
     name: hf-traces converter
     runs-on: ubuntu-latest

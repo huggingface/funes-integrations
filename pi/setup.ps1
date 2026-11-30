@@ -2,8 +2,6 @@
 # it recalls from and publishes to, and convert the sessions pi has already written.
 #
 #   setup.ps1 add [MEMORY] | setup.ps1 remove
-#
-# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $ErrorActionPreference = 'Stop'
 

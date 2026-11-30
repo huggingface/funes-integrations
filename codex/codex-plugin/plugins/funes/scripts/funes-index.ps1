@@ -7,8 +7,6 @@
 #
 # No locking: `funes` serializes local-memory writes itself. A run that loses the lock exits
 # non-zero, is logged, and the next turn re-sweeps the same content: indexing is idempotent.
-#
-# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $Here = $PSScriptRoot
 $Harness = 'codex'

@@ -8,8 +8,6 @@
 #          FUNES_TEST_CLI_LOG, and an index exits 75, as funes does when the memory is busy, while
 #          `<log>.busy` exists
 #   other  appends its arguments to FUNES_TEST_CLI_LOG
-#
-# ASCII only: Windows PowerShell reads a script without a byte-order mark in the system code page.
 
 $FunesFakeSource = @'
 using System;
