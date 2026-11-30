@@ -44,7 +44,8 @@ function log(message) {
 
 const FUNES = findFunes();
 
-// Run funes, its output appended to the log. Settles on its exit code, or on why it did not start.
+// Run funes with an empty standard input (given a terminal, funes asks and waits), its output
+// appended to the log. Settles on its exit code, or on why it did not start.
 function funes(...args) {
   return new Promise((resolve) => {
     try {
