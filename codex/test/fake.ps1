@@ -5,8 +5,9 @@
 #
 #   funes  with FUNES_TEST_PAGES set, `funes sessions --memory local ... --offset N` prints the file
 #          N there. Otherwise it appends `<HF_HUB_USER_AGENT_ORIGIN>: <arguments>` to
-#          FUNES_TEST_CLI_LOG, with ` (stdin is a terminal)` after them when it is one, and an index
-#          exits 75, as funes does when the memory is busy, while `<log>.busy` exists
+#          FUNES_TEST_CLI_LOG, with ` (stdin is a terminal)` after them when it is one, writes the
+#          directory it runs in to `<log>.cwd`, and an index exits 75, as funes does when the
+#          memory is busy, while `<log>.busy` exists
 #   other  appends its arguments to FUNES_TEST_CLI_LOG
 
 $FunesFakeSource = @'
@@ -50,6 +51,7 @@ public static class FunesFake {
             // funes asks its questions at a terminal, where nobody answers a worker's.
             string terminal = Console.IsInputRedirected ? "" : " (stdin is a terminal)";
             if (log != null) Append(log, (Environment.GetEnvironmentVariable("HF_HUB_USER_AGENT_ORIGIN") ?? "") + ": " + line + terminal + "\n");
+            if (log != null) try { File.WriteAllText(log + ".cwd", Environment.CurrentDirectory); } catch (IOException) {}
             if (args.Length > 0 && args[0] == "index" && log != null && File.Exists(log + ".busy")) return 75;
             return 0;
         }

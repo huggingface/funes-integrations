@@ -6,7 +6,7 @@
 //
 //   node integrations/pi/test/startup.mjs    (run.sh and run.ps1 run it)
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -228,9 +228,11 @@ for (const [who, file] of [["funes mcp", join(local.root, "agent")], ["the worke
 if (local.log !== "funes-index.mjs\nsession.funes.jsonl\n") {
   throw new Error(`local memory: expected the index worker to find the seeded session, got:\n${local.log}`);
 }
-// The worker runs in its own directory, so its runtime reads no configuration of the project's.
-const cwd = readFileSync(join(local.root, "worker.log.cwd"), "utf8");
-if (cwd.toLowerCase() !== join(local.ext, "scripts").toLowerCase()) throw new Error(`the worker ran in ${cwd}`);
+// The worker runs where its runtime reads no configuration of the project's: in its own directory,
+// or on Windows, which deletes no directory a process runs in, in the temporary one.
+const cwd = realpathSync.native(readFileSync(join(local.root, "worker.log.cwd"), "utf8"));
+const want = realpathSync.native(WINDOWS ? tmpdir() : join(local.ext, "scripts"));
+if (WINDOWS ? cwd.toLowerCase() !== want.toLowerCase() : cwd !== want) throw new Error(`the worker ran in ${cwd}, not ${want}`);
 if (local.notices.length) throw new Error(`local memory: unexpected notices: ${local.notices}`);
 const bound = await startup("acme/kb");
 if (bound.log !== "funes-index.mjs --publish acme/kb\nsession.funes.jsonl\n") {

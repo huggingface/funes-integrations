@@ -281,6 +281,9 @@ function Convert-ClaudeTranscript([string]$src, [string]$out, [string]$rows) {
     # The worker's console is hidden: funes, started from it, reads no terminal.
     for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
     Assert-Asked @($index) 'from the detached worker'
+    # Windows deletes no directory a process runs in, and removing funes deletes the plugin's.
+    $cwd = Read-Text "$log.cwd"
+    if ($cwd -ne [IO.Path]::GetTempPath().TrimEnd('\')) { Fail "the worker ran in $cwd, not the temporary directory" }
 } finally {
     # A worker still running holds its files. What it leaves, the temporary directory keeps.
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

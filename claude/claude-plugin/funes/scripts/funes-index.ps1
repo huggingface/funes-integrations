@@ -231,8 +231,9 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
 # The hook: copy the payload into a file, start the worker on it and return, so a turn never waits
 # on the conversion or the embedder. The payload carries the last assistant message, which can
 # outgrow a command line. Started through the shell, the worker holds none of the hook's handles,
-# so Claude Code sees the hook end at once, and the worker outlives Claude Code. A failed launch is
-# logged: it is not worth failing the turn over.
+# so Claude Code sees the hook end at once, and the worker outlives Claude Code. It runs in the
+# temporary directory, which nothing removes: Windows deletes no directory a process runs in. A
+# failed launch is logged: it is not worth failing the turn over.
 function Start-FunesWorker([string]$mode) {
     try {
         $payload = Join-Path ([IO.Path]::GetTempPath()) ('funes-payload.' + [IO.Path]::GetRandomFileName())
@@ -240,7 +241,7 @@ function Start-FunesWorker([string]$mode) {
         try { [Console]::OpenStandardInput().CopyTo($file) } finally { $file.Dispose() }
         $line = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" --worker "' + $payload + '"'
         if ($mode) { $line += ' ' + $mode }
-        Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $line -WindowStyle Hidden -WorkingDirectory $Here
+        Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $line -WindowStyle Hidden -WorkingDirectory ([IO.Path]::GetTempPath())
     } catch {
         Write-FunesLog "index ABORT: $($_.Exception.Message)"
     }

@@ -293,6 +293,9 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     # The worker's console is hidden: funes, started from it, reads no terminal.
     for ($i = 0; $i -lt 300 -and -not (Read-Text $log); $i++) { Start-Sleep -Milliseconds 100 }
     Assert-Asked @($index) 'from the detached worker'
+    # Windows deletes no directory a process runs in, and removing funes deletes the data directory.
+    $cwd = Read-Text "$log.cwd"
+    if ($cwd -ne [IO.Path]::GetTempPath().TrimEnd('\')) { Fail "the worker ran in $cwd, not the temporary directory" }
     # Trusting the hooks pins a hash of the plugin's contents: no run wrote into it.
     Start-Sleep -Seconds 2
     $state = Get-PluginState

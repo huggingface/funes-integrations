@@ -29,6 +29,7 @@
 // bare `funes mcp` (the local memory).
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, sep } from "node:path";
 
@@ -227,15 +228,17 @@ function workerEnv(): Record<string, string | undefined> {
 
 // Run the automation detached and forget it: no failure of its is worth disturbing the session with.
 // It runs on the JS runtime pi runs on, so it needs no shell on any platform, and in its own
-// directory, so that runtime reads no configuration of the project's. A Bun-compiled pi is that
-// runtime once BUN_BE_BUN turns it back into Bun. Deno runs a script only with `run` and the
-// permissions to do its work.
+// directory, so that runtime reads no configuration of the project's. Windows deletes no directory a
+// process runs in, so there it runs in the user's temporary directory instead, and funes can still
+// remove the extension. Elsewhere that directory can be shared, and Bun reads the bunfig.toml it
+// finds where it runs. A Bun-compiled pi is that runtime once BUN_BE_BUN turns it back into Bun.
+// Deno runs a script only with `run` and the permissions to do its work.
 function runWorker(...args: string[]) {
   if (!SPOOL || !existsSync(WORKER)) return;
   const argv = process.versions.deno ? ["run", "--allow-all", WORKER, ...args] : [WORKER, ...args];
   try {
     const child = spawn(process.execPath, argv, {
-      cwd: dirname(WORKER),
+      cwd: process.platform === "win32" ? tmpdir() : dirname(WORKER),
       env: workerEnv(),
       detached: true,
       stdio: "ignore",
