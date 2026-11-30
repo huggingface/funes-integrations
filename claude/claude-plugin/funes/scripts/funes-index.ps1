@@ -153,7 +153,8 @@ function Invoke-FunesPush([string]$memory) {
 }
 
 # A turn: index, then push to the bound memory once the last push is `$PushEvery` minutes old, as a
-# session can end without SessionEnd firing (a window closed, a host disconnected).
+# session can end without SessionEnd firing (a conversation switched away, a window closed, a host
+# disconnected).
 # - No push after a failed index: it would miss this turn.
 # - The `pushed` stamp is taken whatever the push's outcome, so a failed push waits too.
 # - Two runs may both push: funes lets one through.
