@@ -284,6 +284,15 @@ function Convert-CodexRollout([string]$src, [string]$out) {
     $payload['transcript_path'] = [string](Join-Path $tree 'rollout-e.jsonl')
     $payload['last_assistant_message'] = [string]::new([char]'x', 1100000)
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    # Only a drive and a root, or a share, name the same place from every directory: `\x` and `C:x`
+    # are resolved like any relative home.
+    . (Join-Path $scripts 'common.ps1')
+    foreach ($path in 'agent home', '\agent home', 'C:agent home') {
+        if (Test-FunesFullPath $path) { Fail "$path is taken for a path that names one place" }
+    }
+    foreach ($path in 'C:\agent home', 'C:/agent home', '\\server\share\agent home') {
+        if (-not (Test-FunesFullPath $path)) { Fail "$path is taken for a relative path" }
+    }
     # A relative FUNES_HOME names a home from the directory Codex runs the hook in. The worker runs in
     # its own, and hands funes that home resolved.
     Remove-Item -LiteralPath "$log.home" -ErrorAction SilentlyContinue

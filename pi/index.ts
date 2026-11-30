@@ -30,7 +30,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 import { convertLive, convertTree } from "./convert.mjs";
 import { findFunes } from "./funes-bin.mjs";
@@ -218,11 +218,12 @@ const funes = new FunesMcp();
 const WORKER = join(HERE, "scripts", "funes-index.mjs");
 
 // The worker's environment: funes's, naming the funes found here. funes reads FUNES_HOME as given,
-// and the worker runs in another directory, so a relative one is resolved here.
+// and the worker runs in another directory, so the home is resolved here (on Windows, `\x` passes
+// for absolute and still depends on the current drive).
 function workerEnv(): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = funesEnv();
   if (FOUND) env.FUNES_BIN = FOUND;
-  if (env.FUNES_HOME && !isAbsolute(env.FUNES_HOME)) env.FUNES_HOME = resolve(env.FUNES_HOME);
+  if (env.FUNES_HOME) env.FUNES_HOME = resolve(env.FUNES_HOME);
   if (process.versions.bun) env.BUN_BE_BUN = "1";
   return env;
 }
