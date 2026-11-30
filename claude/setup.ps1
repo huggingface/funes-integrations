@@ -30,14 +30,12 @@ function Exit-Usage {
 
 function Test-Claude { $null -ne (Get-Command claude -ErrorAction SilentlyContinue) }
 
-# Run `claude` with its output on the console, and return its exit status.
 function Invoke-Claude([string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
     & claude @arguments | Out-Host
     return $LASTEXITCODE
 }
 
-# Run `claude` with its output thrown away.
 function Invoke-ClaudeQuietly([string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
     & claude @arguments *> $null

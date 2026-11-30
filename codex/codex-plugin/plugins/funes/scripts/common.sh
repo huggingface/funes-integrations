@@ -1,7 +1,6 @@
 # Listing Codex's rollouts, the plugin's data directory, and the `converted` mark. Sourced: it sets
 # CODEX_DIR, DATA, MARK and SESSIONS, and defines `rollouts`.
 
-# Codex's home: `CODEX_HOME`, else .codex under the user's home.
 CODEX_DIR="${CODEX_HOME:-$HOME/.codex}"
 
 # Where Codex keeps the plugin's data, `<plugin>-<marketplace>` under its home. What the hooks write

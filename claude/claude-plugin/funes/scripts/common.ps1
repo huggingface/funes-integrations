@@ -111,7 +111,6 @@ function Get-ClaudeTranscripts([string]$projects, $since) {
     return , (Get-FunesFiles $projects $keep $since)
 }
 
-# An empty file, stamped now.
 function New-FunesStamp([string]$path) {
     [IO.File]::WriteAllBytes($path, [byte[]]@())
     [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::UtcNow)

@@ -32,7 +32,6 @@ function Exit-Usage {
 
 function Test-Codex { $null -ne (Get-Command codex -ErrorAction SilentlyContinue) }
 
-# Run `codex` with its output on the console, and return its exit status.
 function Invoke-Codex([string[]]$arguments) {
     $ErrorActionPreference = 'Continue'
     & codex @arguments | Out-Host

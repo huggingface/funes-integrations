@@ -9,7 +9,6 @@ function Get-FunesHome {
     return [Environment]::GetFolderPath('UserProfile')
 }
 
-# Codex's home: `CODEX_HOME`, else .codex under the user's home.
 function Get-CodexHome {
     if ($env:CODEX_HOME) { return $env:CODEX_HOME }
     return Join-Path (Get-FunesHome) '.codex'
@@ -117,7 +116,6 @@ function Get-CodexRollouts([string]$sessions, $since) {
     return , (Get-FunesFiles $sessions $keep $since)
 }
 
-# An empty file, stamped now.
 function New-FunesStamp([string]$path) {
     [IO.File]::WriteAllBytes($path, [byte[]]@())
     [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::UtcNow)
