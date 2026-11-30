@@ -45,8 +45,7 @@ function Set-FunesRecord([string]$name, [string]$value) {
 # agent works in.
 function Find-Funes([string]$name) {
     if ($name -match '[\\/]') {
-        try { $exe = [IO.Path]::GetFullPath($name) } catch { return $null }
-        if ([IO.File]::Exists($exe)) { return $exe }
+        if ([IO.File]::Exists($name)) { return $name }
         return $null
     }
     if (-not [IO.Path]::HasExtension($name)) { $name += '.exe' }

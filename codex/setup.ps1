@@ -15,8 +15,6 @@ $Marketplace = 'huggingface'
 
 $Funes = $env:FUNES_BIN
 if (-not $Funes) { $Funes = 'funes' }
-# A path is made absolute: the hooks and the MCP server run in other directories.
-if ($Funes -match '[\\/]') { $Funes = [IO.Path]::GetFullPath($Funes) }
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.

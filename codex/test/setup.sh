@@ -184,13 +184,6 @@ age_mark
 [ -z "$(find "$data" -name 'converted.*')" ] || fail "the walk left its stamp behind"
 rm -f "$tree/rollout-unreadable.jsonl"
 
-# A funes named by a relative path is registered by its absolute one, as Codex starts the MCP server
-# elsewhere.
-: >"$FUNES_TEST_CLI_LOG"
-(cd "$tmp" && FUNES_BIN=./bin/funes "$setup" add acme/kb >/dev/null)
-grep -qxF "mcp add funes --env HF_HUB_USER_AGENT_ORIGIN=funes; agent/codex -- $tmp/bin/funes mcp acme/kb" "$FUNES_TEST_CLI_LOG" ||
-    fail "recall is not registered with funes's absolute path: $(cat "$FUNES_TEST_CLI_LOG")"
-
 # Remove, with a pre-plugin install that shares Codex's hooks file with a hook of the user's and
 # still publishes to a memory: funes's entries go — the publishing one with them — and the user's
 # stay, in a file written on one line, the way an editor or a tool may leave it.

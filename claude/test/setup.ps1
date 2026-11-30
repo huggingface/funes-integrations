@@ -188,15 +188,12 @@ try {
     [void](Invoke-Setup @('add', 'acme/kb'))
     if ([IO.File]::ReadAllLines($seeded).Count -ne 5) { Fail 'a session no listing names left its queued messages out' }
 
-    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. A funes pinned by
-    # a relative path is the one the hooks and recall run, by its absolute path, as both start
-    # elsewhere.
+    # Re-run to bind the local memory: the file goes, and so do the boundary hooks. With a funes
+    # pinned, the hooks and recall run that one.
     $pinned = Join-Path $tmp 'pinned dir\funes.exe'
-    $env:FUNES_BIN = '.\pinned dir\funes.exe'
+    $env:FUNES_BIN = $pinned
     Write-Text $log ''
-    $cwd = [Environment]::CurrentDirectory
-    [Environment]::CurrentDirectory = $tmp
-    try { [void](Invoke-Setup @('add')) } finally { [Environment]::CurrentDirectory = $cwd }
+    [void](Invoke-Setup @('add'))
     $env:FUNES_BIN = 'funes'
     if ((Read-Text (Join-Path $scripts 'funes-bin')) -cne "$pinned`n") { Fail 'the pinned funes is not recorded for the hooks' }
     if (-not (Read-Text $log).Contains("-- $pinned mcp`n")) { Fail "recall is not registered with the pinned funes:`n$(Read-Text $log)" }
