@@ -74,14 +74,15 @@ try {
 
     # The first four turns were captured with Codex 0.169.0, a Stop hook and a local mock model
     # server. Paths and session metadata are normalized. Later turns cover multiple hooks and user
-    # messages that quote or mix hook text.
-    $want = "0 user`n1 assistant`n2 system`n3 assistant`n4 system`n5 user`n6 user"
+    # messages that quote or mix hook text. Two turn_context lines name a model each, and what the
+    # model writes names the model of the last one before it.
+    $want = "0 user`n1 assistant model-a`n2 system`n3 assistant model-b`n4 system`n5 user`n6 user"
     $turns = ConvertFrom-CodexRollout ([IO.File]::ReadAllText((Join-Path $Here 'attribution.jsonl'))) 'attribution'
     $got = @(foreach ($line in $turns) {
             $turn = $script:FunesJson.DeserializeObject($line)
-            "$($turn['seq']) $($turn['role'])"
+            "$($turn['seq']) $($turn['role'])" + $(if ($turn.ContainsKey('model')) { ' ' + $turn['model'] })
         }) -join "`n"
-    if ($got -cne $want) { Fail "a turn has the wrong role: $(Show-Difference $want $got)" }
+    if ($got -cne $want) { Fail "a turn has the wrong role or model: $(Show-Difference $want $got)" }
 } finally {
     Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
 }

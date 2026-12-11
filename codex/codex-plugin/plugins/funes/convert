@@ -98,7 +98,16 @@ def tool_result_blocks:
 | [ $metas[] | .cwd | str_or_null | select(. != null) ] as $cwds
 | (if ($ids | length) > 0 then $ids[0] else $stem end) as $sid
 | (if ($cwds | length) > 0 then $cwds[0] else null end) as $cwd
-| [ $recs[]
+# Codex names the model in the turn_context line that opens each of its turns, so what the model
+# writes takes the model of the last one before it.
+| [ foreach $recs[] as $r (null;
+        if $r.type == "turn_context"
+        then first($r.payload | objects | .model | str_or_null | select(. != null) | select(nonblank)) // null
+        else . end;
+        {model: ., rec: $r}) ] as $lines
+| [ $lines[]
+    | .model as $model
+    | .rec
     | select(.type == "response_item")
     | select(.payload | type == "object")
     | (.timestamp | str_or_empty) as $ts
@@ -114,6 +123,7 @@ def tool_result_blocks:
        else {role: "", blocks: []} end)
     | select((.blocks | length) > 0)
     | .ts = $ts
+    | .model = (if .role == "assistant" then $model else null end)
   ] as $items
 # Each tool_result takes the name of the tool_use with the same call_id, anywhere in the
 # file, last write wins: a turn must render from its own fields alone.
@@ -135,6 +145,7 @@ def tool_result_blocks:
    seq: $seq,
    ts: .ts,
    role: .role,
+   model: .model,
    blocks: (.blocks | map(clean)),
    harness: "codex"}
 | clean
