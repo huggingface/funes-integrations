@@ -39,6 +39,23 @@ cp -R "$BUNDLE" "$HOME/.funes/agents/pi"
 dir="$HOME/.funes/agents/pi"
 setup="$dir/setup"
 
+# A funes older than the turns the converter writes refuses every one of them, so add stops before
+# it touches anything. From 1.15.0 on, a build from source included, it goes ahead: the adds below
+# run under one.
+cat >"$tmp/bin/funes" <<'FAKE'
+#!/bin/sh
+[ "$*" = --version ] || exit 1
+echo "funes $FUNES_TEST_VERSION"
+FAKE
+chmod +x "$tmp/bin/funes"
+if FUNES_TEST_VERSION=1.14.0 "$setup" add acme/kb >"$tmp/add.out" 2>&1; then
+    fail "add went ahead under funes 1.14.0"
+fi
+grep -q "funes 1.14.0 is too old" "$tmp/add.out" || fail "add did not say why it stopped: $(cat "$tmp/add.out")"
+[ ! -e "$FUNES_TEST_CLI_LOG" ] && [ ! -e "$FUNES_HOME/spool" ] && [ ! -e "$dir/memory" ] ||
+    fail "add touched something under funes 1.14.0"
+export FUNES_TEST_VERSION=1.15.0+dev
+
 "$setup" add acme/kb >"$tmp/add.out"
 grep -q "installed funes into pi" "$tmp/add.out" || fail "add did not report: $(cat "$tmp/add.out")"
 [ -f "$dir/index.ts" ] || fail "the extension itself is missing"

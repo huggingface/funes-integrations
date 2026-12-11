@@ -12,6 +12,9 @@ PLUGIN_ID="funes@huggingface"
 MARKETPLACE="huggingface"
 
 FUNES="${FUNES_BIN:-funes}"
+# The turns the converter writes name the model of each reply, which funes reads from this version
+# on. An older one refuses every turns file.
+MIN_FUNES=1.15.0
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.
@@ -55,6 +58,34 @@ require_jq() {
     if ! "$PLUGIN_DIR/test/run.sh" >/dev/null 2>&1; then
         echo "the jq on PATH does not convert Codex's sessions the way funes reads them — run" >&2
         echo "\`$PLUGIN_DIR/test/run.sh\` to see how it differs. funes needs a stock jq 1.6 or newer." >&2
+        exit 1
+    fi
+}
+
+# The version funes reports, or empty when there is no funes or it reports no version.
+funes_version() {
+    "$FUNES" --version 2>/dev/null | awk 'match($0, /[0-9]+(\.[0-9]+)+/) { print substr($0, RSTART, RLENGTH); exit }'
+}
+
+# True when version $1 is older than version $2.
+older() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+        split(a, x, "."); split(b, y, ".")
+        for (i = 1; i <= 3; i++) {
+            if ((x[i] + 0) < (y[i] + 0)) exit 0
+            if ((x[i] + 0) > (y[i] + 0)) exit 1
+        }
+        exit 1
+    }'
+}
+
+# Refuse before touching anything rather than convert sessions into turns funes would refuse. A
+# funes that reports no version is let through.
+require_funes() {
+    found=$(funes_version)
+    if [ -n "$found" ] && older "$found" "$MIN_FUNES"; then
+        echo "funes $found is too old for this integration: its turns need funes $MIN_FUNES or newer." >&2
+        echo "Run \`funes update\`, then \`funes add codex\` again." >&2
         exit 1
     fi
 }
@@ -185,6 +216,7 @@ manual_add() {
 
 add() {
     memory=${1:-}
+    require_funes
     require_jq
     write_hooks "$memory"
 

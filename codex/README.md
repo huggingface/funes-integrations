@@ -61,7 +61,9 @@ Codex's own rollouts are untouched.
 
 ## Requirements
 
-- `funes` on `PATH` (set `FUNES_BIN` to override the binary path).
+- `funes` 1.15.0 or newer on `PATH` (set `FUNES_BIN` to override the binary path). The turns name
+  the model of each reply, which an older funes refuses, so `funes add codex` checks the version
+  before it installs anything.
 - `codex` on `PATH`, with plugins; without it the files are installed and the commands to register
   them printed.
 - On macOS and Linux, a stock `jq`, 1.6 or newer: the converter is jq, and there is nothing to

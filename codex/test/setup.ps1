@@ -81,6 +81,18 @@ try {
         return $all[$hookEvent][0]['hooks'][0]['commandWindows']
     }
 
+    # A funes older than the turns the converter writes refuses every one of them, so add stops
+    # before it touches anything. From 1.15.0 on, a build from source included, it goes ahead, as
+    # every add below that finds a funes shows.
+    New-FunesFake $bin @('funes')
+    $env:FUNES_TEST_VERSION = '1.14.0'
+    $run = Invoke-FunesTestScript $setup @('add', 'acme/kb')
+    if ($run.Code -eq 0) { Fail 'add went ahead under funes 1.14.0' }
+    if (-not $run.Out.Contains('funes 1.14.0 is too old')) { Fail "add did not say why it stopped: $($run.Out)" }
+    if ((Test-File $log) -or [IO.Directory]::Exists("$($env:FUNES_HOME)/spool")) { Fail 'add touched something under funes 1.14.0' }
+    Remove-Item -LiteralPath (Join-Path $bin 'funes.exe')
+    $env:FUNES_TEST_VERSION = '1.15.0+dev'
+
     $out = Invoke-Setup @('add', 'acme/kb')
     if (-not $out.Contains('installed funes into Codex')) { Fail "add did not report: $out" }
     if (-not (Test-File (Join-Path $marketplace '.agents\plugins\marketplace.json'))) { Fail 'no marketplace manifest' }

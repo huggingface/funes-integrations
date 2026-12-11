@@ -14,6 +14,10 @@ $Utf8 = [System.Text.UTF8Encoding]::new($false)
 # from this version on. An older pi registers them, then rejects every call that omits one.
 $MinPi = [version]'0.84.0'
 
+# The turns the converter writes name the model of each reply and whether each call failed, which
+# funes reads from this version on. An older one refuses every turns file.
+$MinFunes = [version]'1.15.0'
+
 function Exit-Usage {
     [Console]::Error.WriteLine('usage: setup.ps1 add [MEMORY] | setup.ps1 remove')
     exit 2
@@ -82,7 +86,26 @@ function Get-PiVersion {
     return $null
 }
 
+# Refuse before touching anything rather than convert sessions into turns funes would refuse. A
+# funes that reports no version is let through.
+function Assert-PiFunes {
+    $funes = $env:FUNES_BIN
+    if (-not $funes) { $funes = 'funes' }
+    if (-not (Get-Command $funes -ErrorAction SilentlyContinue)) { return }
+    $ErrorActionPreference = 'Continue'
+    $out = (& $funes --version 2>$null | Out-String)
+    if ($out -notmatch '[0-9]+(\.[0-9]+)+') { return }
+    $found = $Matches[0]
+    $parts = @($found.Split('.') + @('0', '0') | Select-Object -First 3)
+    if ([version]($parts -join '.') -lt $MinFunes) {
+        [Console]::Error.WriteLine("funes $found is too old for this integration: its turns need funes $MinFunes or newer. Run ``funes update``, then ``funes add pi`` again.")
+        exit 1
+    }
+}
+
 function Add-Pi([string]$memory) {
+    Assert-PiFunes
+
     # The memory index.ts reads at startup. Absent, it is the local memory.
     if ($memory) { Set-PiRecord 'memory' $memory } else { Remove-PiPath (Join-Path $Here 'memory') }
 
