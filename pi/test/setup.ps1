@@ -70,6 +70,14 @@ try {
     if ((Test-File $log) -or (Test-File (Join-Path $dir 'memory')) -or [IO.Directory]::Exists("$($env:FUNES_HOME)/spool")) {
         Fail 'add touched something under funes 1.14.0'
     }
+    # The same funes off PATH, where its installer puts it and the extension finds it.
+    $localBin = Join-Path $userHome '.local\bin'
+    [void][IO.Directory]::CreateDirectory($localBin)
+    Move-Item -LiteralPath (Join-Path $bin 'funes.exe') -Destination $localBin
+    $run = Invoke-FunesTestScript $setup @('add', 'acme/kb')
+    if ($run.Code -eq 0) { Fail 'add went ahead under funes 1.14.0 in ~/.local/bin' }
+    if (-not $run.Out.Contains('funes 1.14.0 is too old')) { Fail "add did not say why it stopped: $($run.Out)" }
+    Move-Item -LiteralPath (Join-Path $localBin 'funes.exe') -Destination $bin
     $env:FUNES_TEST_VERSION = '1.15.0+dev'
 
     $out = Invoke-Setup @('add', 'acme/kb')

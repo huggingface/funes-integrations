@@ -54,6 +54,14 @@ fi
 grep -q "funes 1.14.0 is too old" "$tmp/add.out" || fail "add did not say why it stopped: $(cat "$tmp/add.out")"
 [ ! -e "$FUNES_TEST_CLI_LOG" ] && [ ! -e "$FUNES_HOME/spool" ] && [ ! -e "$dir/memory" ] ||
     fail "add touched something under funes 1.14.0"
+# The same funes off PATH, where its installer puts it and the extension finds it.
+mkdir -p "$HOME/.local/bin"
+mv "$tmp/bin/funes" "$HOME/.local/bin/funes"
+if FUNES_TEST_VERSION=1.14.0 "$setup" add acme/kb >"$tmp/add.out" 2>&1; then
+    fail "add went ahead under funes 1.14.0 in ~/.local/bin"
+fi
+grep -q "funes 1.14.0 is too old" "$tmp/add.out" || fail "add did not say why it stopped: $(cat "$tmp/add.out")"
+mv "$HOME/.local/bin/funes" "$tmp/bin/funes"
 export FUNES_TEST_VERSION=1.15.0+dev
 
 "$setup" add acme/kb >"$tmp/add.out"

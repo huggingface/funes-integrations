@@ -87,11 +87,15 @@ function Get-PiVersion {
 }
 
 # Refuse before touching anything rather than convert sessions into turns funes would refuse. A
-# funes that reports no version is let through.
+# funes that reports no version is let through. One off PATH is looked for where its installer puts
+# it, as the extension does.
 function Assert-PiFunes {
     $funes = $env:FUNES_BIN
     if (-not $funes) { $funes = 'funes' }
-    if (-not (Get-Command $funes -ErrorAction SilentlyContinue)) { return }
+    if (-not (Get-Command $funes -ErrorAction SilentlyContinue)) {
+        $funes = Join-Path $UserHome '.local\bin\funes.exe'
+        if (-not [IO.File]::Exists($funes)) { return }
+    }
     $ErrorActionPreference = 'Continue'
     $out = (& $funes --version 2>$null | Out-String)
     if ($out -notmatch '[0-9]+(\.[0-9]+)+') { return }

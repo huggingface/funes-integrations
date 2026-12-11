@@ -80,9 +80,12 @@ older() {
     }'
 }
 
-# The version funes reports, or empty when there is no funes or it reports no version.
+# The version funes reports, or empty when there is no funes or it reports no version. One off PATH
+# is looked for where its installer puts it, as the extension does.
 funes_version() {
-    "${FUNES_BIN:-funes}" --version 2>/dev/null | awk 'match($0, /[0-9]+(\.[0-9]+)+/) { print substr($0, RSTART, RLENGTH); exit }'
+    funes=${FUNES_BIN:-funes}
+    command -v "$funes" >/dev/null 2>&1 || funes="$HOME/.local/bin/funes"
+    "$funes" --version 2>/dev/null | awk 'match($0, /[0-9]+(\.[0-9]+)+/) { print substr($0, RSTART, RLENGTH); exit }'
 }
 
 # Refuse before touching anything rather than convert sessions into turns funes would refuse. A
