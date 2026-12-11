@@ -198,8 +198,10 @@ function turnsFrom(records, at) {
     turn.seq = at.seq++;
     turn.ts = timestamp(record.timestamp);
     turn.role = nativeRole === "toolResult" ? "tool" : nativeRole;
-    const model = str(msg.model);
-    if (nativeRole === "assistant" && model !== undefined && !isBlank(model)) turn.model = model;
+    // The model the provider says answered, else the one pi asked for: they differ when a router
+    // swaps models or pi asks for an alias such as `default`.
+    const model = [msg.responseModel, msg.model].map(str).find((m) => m !== undefined && !isBlank(m));
+    if (nativeRole === "assistant" && model !== undefined) turn.model = model;
     turn.blocks = blocks;
     turn.harness = HARNESS;
     turns.push(turn);
