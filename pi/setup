@@ -15,6 +15,10 @@ LEGACY="$HOME/.funes/integrations/pi"
 # from this version on. An older pi registers them, then rejects every call that omits one.
 MIN_PI=0.84.0
 
+# The turns the converter writes name the model of each reply and whether each call failed, which
+# funes reads from this version on. An older one refuses every turns file.
+MIN_FUNES=1.15.0
+
 usage() {
     echo "usage: setup add [MEMORY] | setup remove" >&2
     exit 2
@@ -76,6 +80,22 @@ older() {
     }'
 }
 
+# The version funes reports, or empty when there is no funes or it reports no version.
+funes_version() {
+    "${FUNES_BIN:-funes}" --version 2>/dev/null | awk 'match($0, /[0-9]+(\.[0-9]+)+/) { print substr($0, RSTART, RLENGTH); exit }'
+}
+
+# Refuse before touching anything rather than convert sessions into turns funes would refuse. A
+# funes that reports no version is let through.
+require_funes() {
+    found=$(funes_version)
+    if [ -n "$found" ] && older "$found" "$MIN_FUNES"; then
+        echo "funes $found is too old for this integration: its turns need funes $MIN_FUNES or newer." >&2
+        echo "Run \`funes update\`, then \`funes add pi\` again." >&2
+        exit 1
+    fi
+}
+
 drop_legacy() {
     [ -d "$LEGACY" ] || return 0
     if have_pi; then
@@ -85,6 +105,8 @@ drop_legacy() {
 }
 
 add() {
+    require_funes
+
     # The memory index.ts reads at startup; absent is the local memory.
     if [ -n "${1:-}" ]; then
         printf '%s\n' "$1" >"$HERE/memory"

@@ -244,13 +244,23 @@ function ConvertFrom-CodexRollout([string]$text, [string]$stem) {
     }
     if ($null -eq $sid) { $sid = $stem }
 
+    # Codex names the model in the turn_context line that opens each of its turns, so what the model
+    # writes takes the model of the last one before it.
     $items = $script:FunesList::new()
+    $model = $null
     foreach ($r in $recs) {
+        if ($r['type'] -ceq 'turn_context') {
+            $model = $null
+            $p = $r['payload']
+            if ($p -is $script:FunesDict -and $p['model'] -is [string] -and $script:FunesNonBlank.IsMatch($p['model'])) { $model = $p['model'] }
+            continue
+        }
         if ($r['type'] -cne 'response_item' -or -not ($r['payload'] -is $script:FunesDict)) { continue }
         $item = ConvertTo-CodexItem $r['payload']
         if ($null -eq $item) { continue }
         $ts = $r['timestamp']
         if ($ts -is [string]) { $item['ts'] = $ts } else { $item['ts'] = '' }
+        if ($item['role'] -ceq 'assistant') { $item['model'] = $model }
         $items.Add($item)
     }
 
@@ -282,6 +292,7 @@ function ConvertFrom-CodexRollout([string]$text, [string]$stem) {
         $turn['seq'] = $seq
         $turn['ts'] = $item['ts']
         $turn['role'] = $item['role']
+        if ($null -ne $item['model']) { $turn['model'] = $item['model'] }
         $turn['blocks'] = $blocks
         $turn['harness'] = 'codex'
         $lines.Add((ConvertTo-FunesJson $turn))

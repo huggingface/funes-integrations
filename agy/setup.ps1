@@ -14,6 +14,9 @@ $PluginName = 'funes'
 
 $Funes = $env:FUNES_BIN
 if (-not $Funes) { $Funes = 'funes' }
+# The turns the converter writes name the model of each reply and whether each call failed, which
+# funes reads from this version on. An older one refuses every turns file.
+$MinFunes = [version]'1.15.0'
 # funes's MCP server names funes and this agent in its Hub requests: hf-hub appends
 # HF_HUB_USER_AGENT_ORIGIN to its User-Agent. The registration is static, so the agent's version,
 # which the hooks add, is left out.
@@ -172,7 +175,23 @@ function Write-AgyManualAdd([string]$memory) {
     Write-Output $register
 }
 
+# Refuse before touching anything rather than convert transcripts into turns funes would refuse. A
+# funes that reports no version is let through.
+function Assert-AgyFunes {
+    $exe = Find-Funes $Funes
+    if (-not $exe) { return }
+    try { $run = Invoke-FunesProcess $exe @('--version') } catch { return }
+    if ($run.Out -notmatch '[0-9]+(\.[0-9]+)+') { return }
+    $found = $Matches[0]
+    $parts = @($found.Split('.') + @('0', '0') | Select-Object -First 3)
+    if ([version]($parts -join '.') -lt $MinFunes) {
+        [Console]::Error.WriteLine("funes $found is too old for this integration: its turns need funes $MinFunes or newer. Run ``funes update``, then ``funes add agy`` again.")
+        exit 1
+    }
+}
+
 function Add-Agy([string]$memory) {
+    Assert-AgyFunes
     Set-AgyHooks $memory
 
     $spool = Get-AgySpool

@@ -4,7 +4,8 @@
 #
 # The converter's acceptance test: a real pi session, trimmed and secret-scanned, and the turns file
 # it must produce. `expected.funes.jsonl` is what funes's own pi parser emitted while it had one, so
-# a change here that moves a chunk id re-keys sessions users already hold.
+# a change here that moves a chunk id re-keys sessions users already hold. It also names the reply's
+# model and whether the call failed, which the parser did not and which move no id.
 #
 #   sh integrations/pi/test/run.sh [node|bun|deno]
 set -eu
