@@ -54,7 +54,8 @@ Your memory and Claude Code's own transcripts are untouched.
 
 - `funes` 1.15.0 or newer on `PATH` (set `FUNES_BIN` to override the binary path). The turns name
   the model of each reply and whether each call failed, which an older funes refuses, so
-  `funes add claude` checks the version before it installs anything.
+  `funes add claude` stops and asks you to update it. When an earlier release is installed, funes
+  has replaced its files by then, so Claude Code's next turns wait to be indexed until you do.
 - `claude` on `PATH`; without it the files are installed and the commands to register them printed.
 - On macOS and Linux, a stock `jq`, 1.6 or newer: the converter is jq, and there is nothing to
   capture without it. macOS 15 and newer ship one. Elsewhere, `apt install jq`, `dnf install jq`,

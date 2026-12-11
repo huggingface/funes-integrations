@@ -56,8 +56,9 @@ pi's own sessions are untouched.
 
 - `funes` 1.15.0 or newer on `PATH`, or where its installer puts it, `~/.local/bin` (set
   `FUNES_BIN` to override the binary path). The turns name the model of each reply and whether
-  each call failed, which an older funes refuses, so `funes add pi` checks the version before it
-  installs anything.
+  each call failed, which an older funes refuses, so `funes add pi` stops and asks you to update
+  it. When an earlier release is installed, funes has replaced its files by then, so pi's next
+  sessions wait to be indexed until you do.
 - pi >= 0.84.0, which is where pi validates the nullable-union arguments the funes tool schemas
   declare. `funes add pi` refuses to register the extension on an older pi rather than leave you
   with tools that reject their own calls.
