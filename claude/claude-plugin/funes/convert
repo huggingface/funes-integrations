@@ -63,6 +63,7 @@ def block:
       | select($x | blank | not)
       | {block_type: "tool_result", text: $x}
         + (if (.tool_use_id | type) == "string" then {tool_use_id: .tool_use_id} else {} end)
+        + (if (.is_error | type) == "boolean" then {is_error: .is_error} else {} end)
   else empty end;
 
 def blocks_of:
@@ -101,6 +102,7 @@ def message:
       | {role: (if ($rt == "user" and harness_written) or ($rt == "assistant" and synthetic) then "system"
                 else ($msg.role | select(type == "string")) // $rt end),
          content: $msg.content,
+         model: ($msg.model | if type == "string" and (blank | not) then . else null end),
          answered: ((.toolUseResult | obj | .answers | obj // {}) | length > 0)}
     elif $rt == "attachment" then
       (.attachment | obj) as $a
@@ -131,8 +133,9 @@ def message:
       + {seq: 0,
          ts: (.timestamp | str),
          role: (if $m.role == "user" and any($blocks[]; .block_type == "tool_result") then "tool"
-                else $m.role end),
-         blocks: $blocks,
+                else $m.role end)}
+      + (if $m.role == "assistant" and $m.model != null then {model: $m.model} else {} end)
+      + {blocks: $blocks,
          harness: $harness}
       + (if $m.queued then {queued: true} else {} end)
   ] as $all
@@ -162,6 +165,7 @@ def message:
 | .blocks |= map(
     if .block_type == "tool_result" and has("tool_use_id") and ($names[.tool_use_id] // null) != null
     then {block_type, text, tool_name: $names[.tool_use_id], tool_use_id}
+         + (if has("is_error") then {is_error} else {} end)
     else . end)
 '
 

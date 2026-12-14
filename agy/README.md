@@ -59,7 +59,9 @@ own transcripts are untouched.
 
 ## Requirements
 
-- `funes` on `PATH` (set `FUNES_BIN` to override the binary path).
+- `funes` 1.15.0 or newer on `PATH` (set `FUNES_BIN` to override the binary path). The turns name
+  the model of each reply and whether each call failed, which an older funes refuses, so
+  `funes add agy` checks the version before it installs anything.
 - `agy` on `PATH`, with plugins; without it the files are prepared and the commands to register
   them printed.
 - On macOS and Linux, a stock `jq`, 1.6 or newer: the converter is jq, and there is nothing to

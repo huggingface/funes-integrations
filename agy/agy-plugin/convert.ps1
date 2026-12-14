@@ -234,6 +234,7 @@ function ConvertFrom-AgyTranscript([string]$text, [string]$sid, [string]$cwd, [s
             [void]$pending.Remove($key)
         }
         $type = $step['type']
+        $model = $null
         if ($type -ceq 'USER_INPUT') {
             $role = $(if ($step['source'] -ceq 'USER_EXPLICIT') { 'user' } else { 'system' })
             $blocks = ConvertTo-AgyUserBlocks $step
@@ -251,6 +252,7 @@ function ConvertFrom-AgyTranscript([string]$text, [string]$sid, [string]$cwd, [s
             }
             $role = 'assistant'
             $blocks = ConvertTo-AgyModelBlocks $step
+            $model = Get-AgyText $step['model']
         } elseif ($type -ceq 'GENERIC') {
             $role = 'tool'
             $blocks = $script:FunesList::new()
@@ -258,6 +260,9 @@ function ConvertFrom-AgyTranscript([string]$text, [string]$sid, [string]$cwd, [s
             if ($null -ne $t) {
                 $b = New-AgyBlock 'tool_result' $t
                 if ($null -ne $name) { $b['tool_name'] = $name }
+                # The status of the step says whether the call failed. A call left running has no
+                # outcome yet: it comes as a later step.
+                if ($step['status'] -ceq 'ERROR') { $b['is_error'] = $true } elseif ($step['status'] -ceq 'DONE') { $b['is_error'] = $false }
                 $blocks.Add($b)
             }
         } else {
@@ -279,6 +284,7 @@ function ConvertFrom-AgyTranscript([string]$text, [string]$sid, [string]$cwd, [s
         $turn['seq'] = $lines.Count
         if ($step['created_at'] -is [string]) { $turn['ts'] = $step['created_at'] }
         $turn['role'] = $role
+        if ($null -ne $model) { $turn['model'] = $model }
         $turn['blocks'] = $blocks
         $turn['harness'] = $harness
         $lines.Add((ConvertTo-FunesJson $turn))

@@ -112,11 +112,18 @@ def model_blocks:
                        | to_entries
                        | map({key: (($s.step_index + 1 + .key) | tostring), value: .value})
                        | from_entries)
-          | .turns += [{step: $s, role: "assistant", blocks: ($s | model_blocks)}]
+          | .turns += [{step: $s, role: "assistant", blocks: ($s | model_blocks),
+                        model: (first($s.model | str_or_null | select(. != null) | select(nonblank)) // null)}]
       elif $type == "GENERIC" then
+          # The status of the step says whether the call failed. A call left running has no outcome
+          # yet: it comes as a later step.
           .turns += [{step: $s, role: "tool",
                       blocks: [$s | step_text | select(. != null)
-                               | block("tool_result") + {tool_name: $name}]}]
+                               | block("tool_result")
+                                 + {tool_name: $name,
+                                    is_error: (if $s.status == "ERROR" then true
+                                               elif $s.status == "DONE" then false
+                                               else null end)}]}]
       else
           .turns += [{step: $s, role: "system",
                       blocks: [$s | step_text | select(. != null) | block("text")]}]
@@ -134,6 +141,7 @@ def model_blocks:
         seq: $seq,
         ts: ($t.step.created_at | str_or_null),
         role: $t.role,
+        model: $t.model,
         blocks: ($t.blocks | map(clean)),
         harness: $harness
       } | clean])

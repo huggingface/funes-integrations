@@ -125,6 +125,24 @@ try {
             "$($turn['turn_uuid']) $($turn['role']) $blocks"
         }) -join "`n"
     if ($got -cne $want) { Fail "a turn has the wrong role or block type: $(Show-Difference $want $got)" }
+
+    # The turns of `attribution.jsonl` that name a model or say whether a call failed. A reply
+    # Claude Code wrote in place of the model names the model `<synthetic>`, which is no model.
+    $want = @(
+        'ask claude-opus-5-5'
+        'ask-again claude-opus-5-5'
+        'dismissed true'
+        'call claude-opus-5-5'
+        'reply claude-opus-5-5'
+    ) -join "`n"
+    $got = @(foreach ($line in $turns) {
+            $turn = $script:FunesJson.DeserializeObject($line)
+            $fields = @($turn['turn_uuid'])
+            if ($turn.ContainsKey('model')) { $fields += $turn['model'] }
+            foreach ($b in $turn['blocks']) { if ($b.ContainsKey('is_error')) { $fields += "$($b['is_error'])".ToLowerInvariant() } }
+            if ($fields.Count -gt 1) { $fields -join ' ' }
+        }) -join "`n"
+    if ($got -cne $want) { Fail "a turn has the wrong model or failure: $(Show-Difference $want $got)" }
 } finally {
     Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
 }

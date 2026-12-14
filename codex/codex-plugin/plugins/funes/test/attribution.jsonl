@@ -1,7 +1,9 @@
 {"type":"session_meta","timestamp":"2026-11-17T12:33:11.000Z","payload":{"id":"attribution","timestamp":"2026-11-17T12:33:11.000Z","cwd":"/workspace","cli_version":"0.169.0"}}
+{"timestamp":"2026-11-17T12:33:11.362Z","type":"turn_context","payload":{"cwd":"/workspace","model":"model-a"}}
 {"timestamp":"2026-11-17T12:33:11.363Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Reply with Done."}]}}
 {"timestamp":"2026-11-17T12:33:11.381Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Done."}]}}
 {"timestamp":"2026-11-17T12:33:11.410Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<hook_prompt hook_run_id=\"stop:0:/workspace/.codex/hooks.json\">Add a brief verification summary.</hook_prompt>"}]}}
+{"timestamp":"2026-11-17T12:33:11.411Z","type":"turn_context","payload":{"cwd":"/workspace","model":"model-b"}}
 {"timestamp":"2026-11-17T12:33:11.413Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Verification summary recorded."}]}}
 {"timestamp":"2026-11-17T12:33:12.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<hook_prompt hook_run_id=\"stop:0:/workspace/.codex/hooks.json\">Add a brief verification summary.</hook_prompt>"},{"type":"input_text","text":"<hook_prompt hook_run_id=\"stop:1:/workspace/.codex/hooks.json\">Check the converter output.\nInclude the result in the summary.</hook_prompt>"}]}}
 {"timestamp":"2026-11-17T12:33:13.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Codex wrote this in the rollout:\n<hook_prompt hook_run_id=\"stop:0:/workspace/.codex/hooks.json\">Add a brief verification summary.</hook_prompt>\nWhy is it indexed as mine?"}]}}

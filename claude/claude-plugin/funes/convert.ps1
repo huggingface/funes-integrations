@@ -186,6 +186,7 @@ function ConvertTo-ClaudeBlock($b) {
         if (-not $script:FunesNonBlank.IsMatch($x)) { return $null }
         $o = New-ClaudeBlock 'tool_result' $x
         if ($b['tool_use_id'] -is [string]) { $o['tool_use_id'] = $b['tool_use_id'] }
+        if ($b['is_error'] -is [bool]) { $o['is_error'] = $b['is_error'] }
         return $o
     }
     return $null
@@ -269,11 +270,13 @@ function ConvertFrom-ClaudeTranscript([string]$text, [string]$sid, [string]$harn
         $rt = $r['type']
         $answered = $false
         $isQueued = $false
+        $model = $null
         if ($rt -ceq 'user' -or $rt -ceq 'assistant') {
             $msg = $r['message']
             if (-not ($msg -is $script:FunesDict)) { $msg = $null }
             $role = $rt
             if ($null -ne $msg -and $msg['role'] -is [string]) { $role = $msg['role'] }
+            if ($null -ne $msg -and $msg['model'] -is [string] -and $script:FunesNonBlank.IsMatch($msg['model'])) { $model = $msg['model'] }
             if ($rt -ceq 'user') {
                 if (Test-ClaudeHarnessWritten $r $msg) { $role = 'system' }
             } elseif (($r['isApiErrorMessage'] -is [bool] -and $r['isApiErrorMessage']) -or ($null -ne $msg -and $msg['model'] -ceq '<synthetic>')) {
@@ -323,6 +326,7 @@ function ConvertFrom-ClaudeTranscript([string]$text, [string]$sid, [string]$harn
         $ts = $r['timestamp']
         if ($ts -is [string]) { $turn['ts'] = $ts } else { $turn['ts'] = '' }
         $turn['role'] = $role
+        if ($role -ceq 'assistant' -and $null -ne $model) { $turn['model'] = $model }
         $turn['blocks'] = $blocks
         $turn['harness'] = $harness
         $all.Add($turn)
@@ -384,6 +388,7 @@ function ConvertFrom-ClaudeTranscript([string]$text, [string]$sid, [string]$harn
                     $o = New-ClaudeBlock 'tool_result' $b['text']
                     $o['tool_name'] = $name
                     $o['tool_use_id'] = $b['tool_use_id']
+                    if ($b.ContainsKey('is_error')) { $o['is_error'] = $b['is_error'] }
                     $blocks[$j] = $o
                 }
             }

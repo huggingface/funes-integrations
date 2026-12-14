@@ -141,6 +141,7 @@ function blocksOf(role, msg) {
     if (name !== undefined) block.tool_name = name;
     const id = str(msg.toolCallId);
     if (id !== undefined) block.tool_use_id = id;
+    if (typeof msg.isError === "boolean") block.is_error = msg.isError;
     return [block];
   }
   return [];
@@ -197,6 +198,10 @@ function turnsFrom(records, at) {
     turn.seq = at.seq++;
     turn.ts = timestamp(record.timestamp);
     turn.role = nativeRole === "toolResult" ? "tool" : nativeRole;
+    // The model the provider says answered, else the one pi asked for: they differ when a router
+    // swaps models or pi asks for an alias such as `default`.
+    const model = [msg.responseModel, msg.model].map(str).find((m) => m !== undefined && !isBlank(m));
+    if (nativeRole === "assistant" && model !== undefined) turn.model = model;
     turn.blocks = blocks;
     turn.harness = HARNESS;
     turns.push(turn);

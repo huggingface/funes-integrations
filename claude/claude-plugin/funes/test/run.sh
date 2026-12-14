@@ -2,9 +2,9 @@
 # The converter's acceptance test: a real Claude Code transcript, trimmed and secret-scanned, and
 # the turns file it must produce. `expected.funes.jsonl` is what funes's own Claude parser emitted
 # while it had one, so a change here that moves a chunk id re-keys sessions users already hold. It
-# differs from that output in two ways that move no id: the tool output says `tool` where the parser
-# said `user`, and the last two turns are messages typed while Claude was working, which the parser
-# dropped.
+# differs from that output in three ways that move no id: the tool output says `tool` where the
+# parser said `user`, the reply names its model and the tool output whether it failed, and the last
+# two turns are messages typed while Claude was working, which the parser dropped.
 #
 #   sh <plugin>/test/run.sh
 set -eu
@@ -83,6 +83,24 @@ EOF
     >"$out/got"
 if ! diff -u "$out/want" "$out/got"; then
     echo "claude converter: a turn has the wrong role or block type, see the diff above" >&2
+    exit 1
+fi
+
+# The turns of `attribution.jsonl` that name a model or say whether a call failed. A reply Claude
+# Code wrote in place of the model names the model `<synthetic>`, which is no model.
+cat >"$out/want" <<'EOF'
+ask claude-opus-5-5
+ask-again claude-opus-5-5
+dismissed true
+call claude-opus-5-5
+reply claude-opus-5-5
+EOF
+"$HERE/../convert" "$HERE/attribution.jsonl" \
+    | jq -r '[.turn_uuid, (.model // empty), (.blocks[] | select(has("is_error")) | .is_error | tostring)]
+             | select(length > 1) | join(" ")' \
+    >"$out/got"
+if ! diff -u "$out/want" "$out/got"; then
+    echo "claude converter: a turn has the wrong model or failure, see the diff above" >&2
     exit 1
 fi
 echo "claude converter: ok"

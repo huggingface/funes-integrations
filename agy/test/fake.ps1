@@ -3,7 +3,8 @@
 # given. Windows runs no script by its first line, so the stand-ins are programs. What one does goes
 # by its name:
 #
-#   funes  with FUNES_TEST_PAGES set, `funes sessions --memory local ... --offset N` prints the file
+#   funes  with FUNES_TEST_VERSION set, `funes --version` prints `funes <FUNES_TEST_VERSION>`.
+#          With FUNES_TEST_PAGES set, `funes sessions --memory local ... --offset N` prints the file
 #          N there. Otherwise it appends `<HF_HUB_USER_AGENT_ORIGIN>: <arguments>` to
 #          FUNES_TEST_CLI_LOG, with ` (stdin is a terminal)` after them when it is one, writes the
 #          directory it runs in to `<log>.cwd`, and an index exits 75, as funes does when the
@@ -42,6 +43,11 @@ public static class FunesFake {
         string log = Environment.GetEnvironmentVariable("FUNES_TEST_CLI_LOG");
         string line = string.Join(" ", args);
         if (name == "funes") {
+            string version = Environment.GetEnvironmentVariable("FUNES_TEST_VERSION");
+            if (!string.IsNullOrEmpty(version) && line == "--version") {
+                Console.WriteLine("funes " + version);
+                return 0;
+            }
             string pages = Environment.GetEnvironmentVariable("FUNES_TEST_PAGES");
             if (!string.IsNullOrEmpty(pages)) {
                 if (args.Length < 3 || args[0] != "sessions" || args[1] != "--memory" || args[2] != "local") return 1;
