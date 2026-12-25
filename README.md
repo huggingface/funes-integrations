@@ -24,8 +24,9 @@ agent's own events, converting the agent's sessions with a converter of its own:
 
 - Per turn, it converts the session that just changed, and any other session changed since it last
   ran, into funes's spool, then runs `funes index --harness <id>`. A session whose own hook never
-  fired (untrusted, timed out, a host that died mid-turn) is caught at the next turn. The index is
-  time-boxed, so a backlog fills in a bounded step per turn.
+  fired (untrusted, timed out, a host that died mid-turn) is caught at the next turn (for Claude
+  Code, the next one after 5 quiet minutes). The index is time-boxed, so a backlog fills in a
+  bounded step per turn.
 - At the session boundaries, and only with a memory bound, it indexes, waiting out a per-turn run's
   lock, then pushes. It does so at the session's end and again at the next start, which catches up
   whatever a missed end left behind.

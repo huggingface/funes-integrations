@@ -9,7 +9,8 @@ binary on PATH. Claude Code has a plugin system, so the skill and automation liv
 `~/.funes/agents/claude/claude-plugin`, registered with `claude plugin marketplace add` +
 `claude plugin install`; Claude's loader activates its hooks — funes never edits your
 `settings.json`. `Stop` indexes the turn just completed. `SubagentStop` indexes the sub-agent's
-own transcript, and leaves the session's to the session's `Stop`. With a memory bound,
+own transcript, and leaves the session's to the session's `Stop`. A turn also converts what no
+hook did, once it has gone 5 minutes without a write. With a memory bound,
 `SessionEnd` and `SessionStart` publish, and so does a turn once the last push is an hour old.
 How the hooks work is in this repository's [README](../README.md#how-the-bundles-automate).
 
@@ -35,11 +36,12 @@ until it is reinstalled, so the plugin is uninstalled and installed again. An in
 the registry, at `~/.funes/integrations/claude-plugin`, is unregistered and deleted on sight.
 
 `funes add claude` also converts the transcripts Claude Code has already written. It shares a mark
-with the hooks' sweeps, so a re-add reads only the transcripts written since the last of either,
-and leaves out each one whose last turn the local memory holds, as its `funes sessions` row says
-(funes 1.9.0 and newer). Those rows are kept with the mark, beside the scripts. A session listed
-there and gone from the memory since has the whole history read again. A session the memory holds
-without the messages typed while Claude was working keeps that numbering, and never gets them.
+with the hooks' sweeps, so a re-add reads only the transcripts written since the last of either
+(from 5 minutes before it, when that was a turn), and leaves out each one whose last turn the local
+memory holds, as its `funes sessions` row says (funes 1.9.0 and newer). Those rows are kept with
+the mark, beside the scripts. A session listed there and gone from the memory since has the whole
+history read again. A session the memory holds without the messages typed while Claude was working
+keeps that numbering, and never gets them.
 
 ## Remove
 

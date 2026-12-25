@@ -1,7 +1,7 @@
 #!/bin/sh
 # The per-turn hook converts the transcript its payload names, then every transcript changed since
-# the hook last ran — the sessions whose own hook never fired — and a boundary converts before it
-# publishes. Drives the worker half of funes-index.sh against a fake Claude home, with a `funes`
+# the hook last ran and quiet for 5 minutes — the sessions whose own hook never fired — and a
+# boundary converts everything before it publishes. Drives the worker half of funes-index.sh against a fake Claude home, with a `funes`
 # that only records what it is asked, so the conversion alone is under test.
 set -eu
 
@@ -30,12 +30,17 @@ export HF_HUB_USER_AGENT_ORIGIN=mine
 # Claude Code's transcripts live under its config directory, wherever the user put it.
 export CLAUDE_CONFIG_DIR="$tmp/claude-config"
 
+# Date files 5 minutes back, as if they had been quiet since: a turn's sweep leaves out what was
+# written later than that.
+quiet() { TZ=UTC0 touch -t "$(jq -nr 'now - 300 | strftime("%Y%m%d%H%M.%S")')" "$@"; }
+
 # Installed, with the `spool` record `setup add` writes beside the scripts.
 cp -R "$BUNDLE" "$HOME/.funes/agents/claude"
 scripts="$HOME/.funes/agents/claude/claude-plugin/funes/scripts"
 spool="$tmp/spool"
 mkdir -p "$spool"
 printf '%s\n' "$spool" >"$scripts/spool"
+quiet "$scripts/spool"
 tree="$CLAUDE_CONFIG_DIR/projects/-Users-me-repo"
 mkdir -p "$tree"
 fixture="$BUNDLE/claude-plugin/funes/test/session.jsonl"
@@ -65,13 +70,19 @@ sh "$plugin/convert.real" "\$@" || exit
 if [ -e "$ctl/\$stem.late" ]; then
     sleep 2
     cat "$ctl/\$stem.late" >>"\$src"
+    TZ=UTC0 touch -t "\$(jq -nr 'now - 300 | strftime("%Y%m%d%H%M.%S")')" "\$src"
     rm "$ctl/\$stem.late"
 fi
 WRAP
 chmod +x "$plugin/convert"
 
-# A transcript written now: `cp` would keep the fixture's stamp, and the sweep goes by stamps.
-transcript() { cat "$fixture" >"$tree/$1"; }
+# A transcript still being written, then one gone quiet. `cp` would keep the fixture's stamp, and the
+# sweep goes by stamps.
+live_transcript() { cat "$fixture" >"$tree/$1"; }
+transcript() {
+    live_transcript "$1"
+    quiet "$tree/$1"
+}
 # The worker half, as the foreground half runs it: the payload's file, then `--publish` at a
 # boundary. The payload names `a.jsonl` unless told another. The worker takes the file with it.
 fire() {
@@ -89,10 +100,11 @@ stop_subagent() {
 }
 # Filesystems stamp to the second at worst, and `find -newer` compares stamps.
 tick() { sleep 2; }
-# A worker in the background, its payload naming the transcript `$1`.
+# A worker in the background, its payload naming the transcript `$1`, `--publish` as `$2` at a
+# boundary.
 fire_in_background() {
     printf '{"transcript_path":"%s"}' "$tree/$1" >"$tmp/payload-$1"
-    sh "$scripts/funes-index.sh" --worker "$tmp/payload-$1" &
+    sh "$scripts/funes-index.sh" --worker "$tmp/payload-$1" "${2:-}" &
 }
 # Wait for a file a background worker creates, as long as a conversion could take.
 await() {
@@ -125,10 +137,10 @@ fire
 [ -f "$spool/c.funes.jsonl" ] || fail "a session written since the last sweep was not converted"
 [ ! -e "$spool/b.funes.jsonl" ] || fail "a session unchanged since the last sweep was converted again"
 
-# A boundary: what was written since is converted first, then the index and the push to the
-# memory recorded beside the scripts.
+# A boundary: what was written since is converted first, however recent, then the index and the push
+# to the memory recorded beside the scripts.
 tick
-transcript d.jsonl
+live_transcript d.jsonl
 printf 'acme/kb\n' >"$scripts/memory"
 fire --publish
 [ -f "$spool/d.funes.jsonl" ] || fail "the boundary did not convert before publishing"
@@ -138,6 +150,19 @@ mine; funes; agent/claude; agent_version/2.1.175: index --harness claude
 mine; funes; agent/claude; agent_version/2.1.175: push acme/kb"
 [ "$(cat "$FUNES_TEST_CLI_LOG")" = "$expected" ] || fail "funes was asked:
 $(cat "$FUNES_TEST_CLI_LOG")"
+
+# A session written while the boundary converts another is published too.
+tick
+live_transcript m.jsonl
+: >"$ctl/m.hold"
+fire_in_background m.jsonl --publish
+boundary=$!
+await "$ctl/m.held" "the boundary never converted the transcript it named"
+tick
+live_transcript n.jsonl
+rm "$ctl/m.hold"
+wait "$boundary"
+[ -f "$spool/n.funes.jsonl" ] || fail "the boundary left out a session written while it ran"
 
 # A session can stop without its end firing, so with a memory bound a turn pushes too, once the
 # last push is an hour old: not right after the boundary's push, then at the turn after that
@@ -191,6 +216,7 @@ $(cat "$FUNES_TEST_CLI_LOG")"
 # keeps beside the scripts reach the converter.
 tick
 cat "$BUNDLE/claude-plugin/funes/test/queued.jsonl" >"$tree/queued.jsonl"
+quiet "$tree/queued.jsonl"
 printf 'queued 2026-10-01T10:01:00.000Z 5\n' >"$scripts/indexed"
 fire
 [ "$(jq -r .turn_uuid "$spool/queued.funes.jsonl" | paste -s -d ' ' -)" = "u1 a1 a2 a3 u2 a4" ] ||
@@ -223,6 +249,7 @@ stop_subagent s.jsonl s/subagents/agent-1.jsonl
 printf '%s\n' '{"type":"user","uuid":"r1","timestamp":"2026-06-12T22:00:00.000Z","message":{"role":"user","content":"result"}}' >>"$tree/s.jsonl"
 stop_subagent s.jsonl s/subagents/agent-2.jsonl
 printf '%s\n' '{"type":"user","uuid":"late","timestamp":"2026-06-12T22:00:01.000Z","message":{"role":"user","content":"late"}}' >>"$tree/s/subagents/agent-2.jsonl"
+quiet "$tree/s/subagents/agent-2.jsonl"
 converted=$(sed -n 's/.* convert: //p' "$agent_log" | paste -s -d ' ' -)
 [ "$converted" = "agent-1 agent-2" ] || fail "the sub-agents' stops converted: $converted"
 fire "" s.jsonl
@@ -231,6 +258,17 @@ fire "" s.jsonl
 [ -f "$spool/t.funes.jsonl" ] || fail "the session's Stop did not sweep another session"
 jq -r '.blocks[].text' "$spool/agent-2.funes.jsonl" | grep -qx late ||
     fail "a turn written to a sub-agent's transcript after its stop was never converted"
+
+# Two sessions side by side: a turn in one leaves the other, still being written, to its own Stop,
+# and sweeps it once it has gone quiet, as when its hook never fired.
+tick
+live_transcript live.jsonl
+fire
+[ ! -e "$spool/live.funes.jsonl" ] || fail "a turn converted another session still being written"
+tick
+quiet "$tree/live.jsonl"
+fire
+[ -f "$spool/live.funes.jsonl" ] || fail "a session gone quiet was never converted"
 
 # Two runs side by side: the first holds its sweep, a session is written, and the second stamps its
 # mark before the first publishes. The session is newer than the first run's mark, so the second
@@ -267,6 +305,16 @@ rm "$ctl/x.fail"
 tick
 fire
 [ -f "$spool/x.funes.jsonl" ] || fail "a session whose conversion failed was never converted again"
+tick
+transcript y.jsonl
+transcript z.jsonl
+: >"$ctl/y.fail"
+fire "" y.jsonl
+[ -f "$spool/z.funes.jsonl" ] || fail "a failed conversion of the transcript the payload named stopped the sweep"
+rm "$ctl/y.fail"
+tick
+fire
+[ -f "$spool/y.funes.jsonl" ] || fail "the session the payload named, its conversion failed, was never converted again"
 
 # The foreground half, as the hook runs it: the payload on stdin — carrying an assistant message
 # larger than any argument could — handed to a detached worker, and the hook returns at once.

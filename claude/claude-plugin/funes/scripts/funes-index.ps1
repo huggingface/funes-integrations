@@ -14,6 +14,9 @@ $Harness = 'claude'
 # How old the last push gets, in minutes, before a turn pushes too. A push compacts the remote once
 # enough rows sit unindexed there, so many small pushes compact it more often than a few large ones.
 $PushEvery = 60
+# How long a transcript goes unwritten, in minutes, before a turn's sweep converts it. Until then
+# its session is taken to be running, and its own Stop converts it.
+$Quiet = 5
 
 . (Join-Path $Here 'common.ps1')
 
@@ -113,15 +116,17 @@ function Test-FunesSamePath([string]$a, [string]$b) {
 
 # Convert the transcripts written since the `converted` mark, but `$named`: the sessions whose hook
 # never fired (untrusted, timed out, a host that died mid-turn) and the sub-agents whose
-# SubagentStop funes did not see. Before the first mark, the sweep starts from the `spool` record,
-# which `setup.ps1 add` writes before it converts the history. A failed conversion drops `$stamp`.
-function Convert-ClaudeStale([string]$named, [string]$stamp) {
+# SubagentStop funes did not see. One written after `$last`, when it is given, waits for a later
+# sweep. Before the first mark, the sweep starts from the `spool` record, which `setup.ps1 add`
+# writes before it converts the history. A failed conversion drops `$stamp`.
+function Convert-ClaudeStale([string]$named, [string]$stamp, $last) {
     $projects = Get-ClaudeProjects
     if (-not [IO.Directory]::Exists($projects)) { return }
     $since = $FunesMark
     if (-not [IO.File]::Exists($since)) { $since = Join-Path $FunesRecords 'spool' }
     foreach ($src in (Get-ClaudeTranscripts $projects ([IO.File]::GetLastWriteTimeUtc($since)))) {
         if (Test-FunesSamePath $src $named) { continue }
+        if ($null -ne $last -and [IO.File]::GetLastWriteTimeUtc($src) -gt $last) { continue }
         if (-not (Convert-ClaudeOne $src)) { Remove-FunesFile $stamp }
     }
 }
@@ -213,8 +218,11 @@ function Invoke-FunesBoundary {
 #
 # A sub-agent's stop converts the sub-agent's transcript alone. Its session's transcript changes
 # while the sub-agents run, so a sweep at each of their stops would convert it whole each time. The
-# session's own Stop converts it, and its sweep takes the rest: other sessions, and the turns Claude
+# session's own Stop converts it, and the sweeps take the rest: other sessions, and the turns Claude
 # Code writes to a sub-agent's transcript after its stop.
+#
+# A turn's sweep stops `$Quiet` minutes back, and so does its mark: the sessions running beside it
+# convert themselves. A boundary's sweep takes everything, as it publishes what every session holds.
 function Invoke-FunesWorker([string]$payload, [string]$mode) {
     $stamp = "$FunesMark.$PID"
     try {
@@ -234,10 +242,16 @@ function Invoke-FunesWorker([string]$payload, [string]$mode) {
         if (Test-ClaudeSubagentStop $payload) {
             [void](Convert-ClaudeOne $named)
         } else {
-            New-FunesStamp $stamp
-            if (-not (Convert-ClaudeOne $named)) { Remove-FunesFile $stamp }
-            Convert-ClaudeStale $named $stamp
-            if ([IO.File]::Exists($stamp)) { Move-FunesFile $stamp $FunesMark }
+            $last = $null
+            if ($mode -ceq '--publish') {
+                New-FunesStamp $stamp
+            } else {
+                New-FunesStamp $stamp $Quiet
+                $last = [IO.File]::GetLastWriteTimeUtc($stamp)
+            }
+            $converted = Convert-ClaudeOne $named
+            Convert-ClaudeStale $named $stamp $last
+            if ($converted -and [IO.File]::Exists($stamp)) { Move-FunesFile $stamp $FunesMark }
         }
         if ($mode -ceq '--publish') { Invoke-FunesBoundary } else { Invoke-FunesTurn }
     } catch {
