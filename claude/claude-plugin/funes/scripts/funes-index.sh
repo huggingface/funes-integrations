@@ -18,6 +18,9 @@ HARNESS=claude
 # How old the last push gets, in minutes, before a turn pushes too. A push compacts the remote once
 # enough rows sit unindexed there, so many small pushes compact it more often than a few large ones.
 PUSH_EVERY=60
+# How long a transcript goes unwritten, in minutes, before a turn's sweep converts it. Until then
+# its session is taken to be running, and its own Stop converts it.
+QUIET=5
 
 RECORDS=$HERE
 . "$HERE/common.sh"
@@ -70,17 +73,23 @@ convert_one() {
 
 # Convert the transcripts written since the `converted` mark, but `$2`: the sessions whose hook
 # never fired (untrusted, timed out, a host that died mid-turn) and the sub-agents whose
-# SubagentStop funes did not see. Before the first mark, the sweep starts from the `spool` record,
-# which `setup add` writes before it converts the history. A failed conversion drops the stamp `$3`.
+# SubagentStop funes did not see. One written after the file `$4`, when it is given, waits for a
+# later sweep. Before the first mark, the sweep starts from the `spool` record, which `setup add`
+# writes before it converts the history. A failed conversion drops the stamp `$3`.
 convert_stale() {
     jq=$1
     named=$2
     stamp=$3
     since=$MARK
     [ -e "$since" ] || since="$HERE/spool"
-    transcripts "$since" | while IFS= read -r src; do
+    transcripts "$since" "$4" | while IFS= read -r src; do
         [ "$src" = "$named" ] || convert_one "$jq" "$src" || rm -f "$stamp"
     done
+}
+
+# Date the file `$2` `QUIET` minutes back. jq does the arithmetic: `date` has no portable way to.
+backdate() {
+    TZ=UTC0 touch -t "$("$1" -nr "now - $QUIET * 60 | strftime(\"%Y%m%d%H%M.%S\")")" "$2"
 }
 
 # Name funes, this agent and its version (when known) in funes's Hub requests: hf-hub appends
@@ -164,8 +173,11 @@ boundary() {
 #
 # A sub-agent's stop converts the sub-agent's transcript alone. Its session's transcript changes
 # while the sub-agents run, so a sweep at each of their stops would convert it whole each time. The
-# session's own Stop converts it, and its sweep takes the rest: other sessions, and the turns Claude
+# session's own Stop converts it, and the sweeps take the rest: other sessions, and the turns Claude
 # Code writes to a sub-agent's transcript after its stop.
+#
+# A turn's sweep stops `QUIET` minutes back, and so does its mark: the sessions running beside it
+# convert themselves. A boundary's sweep takes everything, as it publishes what every session holds.
 worker() {
     payload=$1
     mode=${2:-}
@@ -191,9 +203,12 @@ worker() {
         convert_one "$jq" "$named"
     else
         : >"$stamp"
-        convert_one "$jq" "$named" || rm -f "$stamp"
-        convert_stale "$jq" "$named" "$stamp"
-        [ ! -e "$stamp" ] || mv -f "$stamp" "$MARK"
+        last=
+        [ "$mode" = --publish ] || { backdate "$jq" "$stamp"; last=$stamp; }
+        named_ok=1
+        convert_one "$jq" "$named" || named_ok=
+        convert_stale "$jq" "$named" "$stamp" "$last"
+        [ -z "$named_ok" ] || [ ! -e "$stamp" ] || mv -f "$stamp" "$MARK"
     fi
     if [ "$mode" = --publish ]; then boundary; else turn; fi
 }

@@ -5,8 +5,8 @@ $FunesRecords = $PSScriptRoot
 
 # The `converted` mark: every transcript written before its time is converted. A run stamps
 # `converted.<pid>` before it reads a transcript, and its stamp becomes the mark only when every
-# conversion went through. A transcript written while the run reads is newer than the stamp, so the
-# next run converts it.
+# conversion went through. A transcript newer than the stamp, as one written while the run reads, is
+# read again by a later run.
 $FunesMark = Join-Path $FunesRecords 'converted'
 
 # The user's home, as Claude Code finds it.
@@ -111,9 +111,10 @@ function Get-ClaudeTranscripts([string]$projects, $since) {
     return , (Get-FunesFiles $projects $keep $since)
 }
 
-function New-FunesStamp([string]$path) {
+# An empty file dated `$age` minutes back.
+function New-FunesStamp([string]$path, [int]$age = 0) {
     [IO.File]::WriteAllBytes($path, [byte[]]@())
-    [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::UtcNow)
+    [IO.File]::SetLastWriteTimeUtc($path, [DateTime]::UtcNow.AddMinutes(-$age))
 }
 
 function Remove-FunesFile([string]$path) {
