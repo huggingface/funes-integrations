@@ -32,6 +32,7 @@ Released from this repository and installed by name, `funes add <id>`.
 | [`jcode`](https://github.com/0x7067/funes-jcode) | 0x7067 | jcode | read tools, per-turn indexing, session-boundary publish | MCP, spool, turns format | [source](https://github.com/0x7067/funes-jcode) | [install](https://github.com/0x7067/funes-jcode#install) |
 | [`opencode-funes`](https://github.com/balcsida/opencode-funes) | balcsida | OpenCode v1 and v2 (plugin API) | read tools, per-turn indexing | MCP, spool, turns format | [source](https://github.com/balcsida/opencode-funes) | [install](https://github.com/balcsida/opencode-funes#install) · [issues](https://github.com/balcsida/opencode-funes/issues) |
 | [`email-funes`](https://github.com/speccy88/email-funes) | speccy88 | Outlook PST email archives | convert local PST archives to SQLite and export Funes turns | turns format | [source](https://github.com/speccy88/email-funes) | [install and compatibility](https://github.com/speccy88/email-funes#install-and-compatibility) · [issues](https://github.com/speccy88/email-funes/issues) |
+| [`optiq-code`](https://github.com/optiq-bot/funes-optiq) | optiq-bot | OptiQ Code | read tools, indexing after each request, session-end publish | MCP, spool, turns format | [source](https://github.com/optiq-bot/funes-optiq) | [install](https://github.com/optiq-bot/funes-optiq#install) · [issues](https://github.com/optiq-bot/funes-optiq/issues) |
 
 ## Listing yours
 
