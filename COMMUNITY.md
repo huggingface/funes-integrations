@@ -32,6 +32,7 @@ Released from this repository and installed by name, `funes add <id>`.
 | [`jcode`](https://github.com/0x7067/funes-jcode) | 0x7067 | jcode | read tools, per-turn indexing, session-boundary publish | MCP, spool, turns format | [source](https://github.com/0x7067/funes-jcode) | [install](https://github.com/0x7067/funes-jcode#install) |
 | [`opencode-funes`](https://github.com/balcsida/opencode-funes) | balcsida | OpenCode v1 and v2 (plugin API) | read tools, per-turn indexing | MCP, spool, turns format | [source](https://github.com/balcsida/opencode-funes) | [install](https://github.com/balcsida/opencode-funes#install) · [issues](https://github.com/balcsida/opencode-funes/issues) |
 | [`email-funes`](https://github.com/speccy88/email-funes) | speccy88 | Outlook PST email archives | convert local PST archives to SQLite and export Funes turns | turns format | [source](https://github.com/speccy88/email-funes) | [install and compatibility](https://github.com/speccy88/email-funes#install-and-compatibility) · [issues](https://github.com/speccy88/email-funes/issues) |
+| [`hermes-memory-kit`](https://github.com/oscarchiu/hermes-memory-kit) | oscarchiu | Hermes | long-term memory kit (wiki + nightly curation); optional semantic recall over past Hermes chats | recall, indexing (CLI) | [source](https://github.com/oscarchiu/hermes-memory-kit) | [install](https://github.com/oscarchiu/hermes-memory-kit#optional-semantic-search-with-funes) · [issues](https://github.com/oscarchiu/hermes-memory-kit/issues) |
 
 ## Listing yours
 
