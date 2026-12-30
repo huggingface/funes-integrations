@@ -198,15 +198,16 @@ worker() {
 
 # The hook: copy the payload into a file, start the worker on it and return, so a turn never waits
 # on the conversion or the embedder. The payload carries the last assistant message, which can
-# outgrow what a kernel lets an argument hold. nohup detaches the worker on macOS and Linux alike.
-# The worker and its funes get an empty standard input (given a terminal, funes asks and waits).
+# outgrow what a kernel lets an argument hold. Ignore SIGHUP in a subshell so the worker detaches on
+# macOS and Linux alike, including over SSH. The worker and its funes get an empty standard input
+# (given a terminal, funes asks and waits).
 start_worker() {
     payload=$(mktemp "${TMPDIR:-/tmp}/funes-payload.XXXXXX") || {
         log "index ABORT: no temporary file for the payload"
         return
     }
     cat >"$payload"
-    nohup sh "$0" --worker "$payload" "${1:-}" >/dev/null 2>&1 </dev/null &
+    (trap '' HUP; exec sh "$0" --worker "$payload" "${1:-}") >/dev/null 2>&1 </dev/null &
 }
 
 # Entry point: `--worker <payload> [--publish]` runs the worker, anything else is the hook.
