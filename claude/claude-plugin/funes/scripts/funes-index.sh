@@ -122,6 +122,24 @@ push() {
 # - The `pushed` stamp is taken whatever the push's outcome, so a failed push waits too.
 # - Two runs may both push: funes lets one through.
 turn() {
+    # Don't spawn funes when another memory operation already holds the store lock. The index runs
+    # on every Stop and SubagentStop, and it loads the binary and sweeps the spool *before* it tries
+    # for the lock, so a run that loses pays the whole cost and returns nothing. On a host with ten
+    # concurrent Claude Code sessions and their sub-agents, 387 of 477 runs in one day (81%) ended
+    # "another funes memory operation is in progress" (exit 75), while the one winner ran twelve
+    # minutes at ~190% CPU.
+    #
+    # Skipping is safe for the reason this file already notes at the top: indexing is idempotent and
+    # re-sweeps, so the next turn picks up whatever this one skipped, and the conversion into the
+    # spool has happened either way. Probing the store lock rather than a private one means every
+    # holder counts, including a session boundary's publish and an mcp server's write.
+    STORE_LOCK=${FUNES_STORE_LOCK:-${FUNES_HOME:-$HOME/.funes}/memory/store.lock}
+    if command -v flock >/dev/null 2>&1 && [ -e "$STORE_LOCK" ]; then
+        if ! flock -n "$STORE_LOCK" -c true 2>/dev/null; then
+            log "index[$HARNESS]: skipped, memory is busy (idempotent; the next turn re-sweeps)"
+            return
+        fi
+    fi
     log "index[$HARNESS]: start"
     if "$funes" index --harness "$HARNESS" >>"$LOG" 2>&1; then
         log "index[$HARNESS]: ok"
