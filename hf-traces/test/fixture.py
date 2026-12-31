@@ -84,6 +84,9 @@ ROWS = [
     (None, "s-bare", [msg(role="user", content="a row with neither")], None, None),
     # A `+00:00` offset is written `Z`.
     ("pi", "s-offset", [msg(role="user", content="sent with an offset")], None, "2026-04-17T10:00:00.250+00:00"),
+    # UTC conversion crosses a year boundary in both directions; fractional digits stay intact.
+    ("pi", "s-east", [msg(role="user", content="east")], None, "2026-01-01T00:15:30.123456789+05:30"),
+    ("pi", "s-west", [msg(role="user", content="west")], None, "2026-12-31T23:45:00-03:30"),
     # One session on two rows: the first copy of each turn wins, and the second row's extra turn
     # is added.
     (

@@ -20,7 +20,7 @@ datasets, with the same ids:
   - `turn_uuid` is `<session id>-<seq>`, and `parent_uuid` the turn before it.
   - Every turn carries the session's `sent_at`, and `harness` and `metadata.cwd` come from its row.
     A turns file requires a UTC time with a `Z` and a harness id, which that reader did not check.
-    So a `+00:00` offset is written `Z`, a row with no `sent_at` takes the epoch, and a row with no
+    So numeric offsets are converted to UTC, a row with no `sent_at` takes the epoch, and a row with no
     harness takes `hf-traces`. Neither field is part of a turn's id.
 
 A chunk's id does not depend on its block's type, and funes keeps a block it already holds as it
@@ -35,6 +35,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timezone
 
 import pyarrow.parquet as pq
 
@@ -164,11 +165,23 @@ def cwd_of(metadata):
 def timestamp(sent_at):
     """A row's `sent_at` as a turns file requires it: RFC 3339 in UTC with a `Z`. A row without one
     takes the epoch."""
-    if not sent_at:
-        return EPOCH
+    if not sent_at or sent_at.endswith("Z"):
+        return sent_at or EPOCH
     if sent_at.endswith("+00:00"):
         return sent_at.removesuffix("+00:00") + "Z"
-    return sent_at
+    match = re.fullmatch(
+        r"(\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2})(:(?:[0-5]\d|60)(?:\.\d+)?)"
+        r"([+-](?:[01]\d|2[0-3]):[0-5]\d)", sent_at
+    )
+    if match is None:
+        return sent_at
+    minute, seconds, offset = match.groups()
+    # Offsets only change whole minutes. Keep the original seconds and fractional precision.
+    try:
+        utc = datetime.fromisoformat(minute + offset).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return sent_at  # leave an invalid or unrepresentable time for funes to reject
+    return utc.replace(tzinfo=None).isoformat(timespec="minutes") + seconds + "Z"
 
 
 def turns_of(row):
