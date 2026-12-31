@@ -1,7 +1,7 @@
 # funes-integrations
 
 The agent integrations Hugging Face maintains for [funes](https://github.com/huggingface/funes) —
-`agy`, `claude`, `codex`, `hermes` and `pi` — and the catalog `funes add <id>` installs them from.
+`agy`, `claude`, `codex`, `copilot`, `hermes` and `pi` — and the catalog `funes add <id>` installs them from.
 Integrations maintained by their authors live wherever their authors put them;
 [COMMUNITY.md](COMMUNITY.md) is where they are listed.
 
@@ -63,7 +63,7 @@ export — is the bundle's converter into a directory of your own, then `funes i
 directory, as funes's [add docs](https://github.com/huggingface/funes/blob/main/docs/add.md#converting-by-hand)
 describe. Each converter is its bundle's own, and emits the session and turn ids the hooks do. How
 to run it is in the bundle's README: [agy](agy/README.md#converting-by-hand),
-[claude](claude/README.md#converting-by-hand), [codex](codex/README.md#converting-by-hand),
+[claude](claude/README.md#converting-by-hand), [codex](codex/README.md#converting-by-hand), [copilot](copilot/README.md#converting-by-hand),
 [hermes](hermes/README.md#converting-by-hand), [pi](pi/README.md#converting-by-hand).
 
 ### Hugging Face agent-traces datasets

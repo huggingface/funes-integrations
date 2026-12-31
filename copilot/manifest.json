@@ -1,0 +1,7 @@
+{
+  "contract_version": 1,
+  "id": "copilot",
+  "label": "GitHub Copilot CLI",
+  "repo": "huggingface/funes-integrations",
+  "version": "0.1.0"
+}

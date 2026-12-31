@@ -1,0 +1,10 @@
+{"type":"session.start","data":{"sessionId":"11111111-2222-3333-4444-555555555555","context":{"cwd":"C:\\work\\demo"}},"id":"e1","timestamp":"2026-12-29T10:00:00.000Z","parentId":null}
+{"type":"user.message","data":{"content":"why does the build fail?","transformedContent":"<ctx>why does the build fail?"},"id":"e2","timestamp":"2026-12-29T10:00:05.250Z","parentId":"e1"}
+{"type":"assistant.message","data":{"messageId":"m1","model":"gpt-test","content":"Let me look.","reasoningText":"Check the log first.","toolRequests":[{"toolCallId":"c1","name":"grep","arguments":{"pattern":"error"},"type":"function"}]},"id":"e3","timestamp":"2026-12-29T10:00:06.000Z","parentId":"e2"}
+{"type":"tool.execution_start","data":{"toolCallId":"c1","toolName":"grep","arguments":{"pattern":"error"}},"id":"e4","timestamp":"2026-12-29T10:00:07.000Z","parentId":"e3"}
+{"type":"tool.execution_complete","data":{"toolCallId":"c1","model":"gpt-test","success":true,"result":{"content":"build.log:12: error CS0103"}},"id":"e5","timestamp":"2026-12-29T10:00:08.000Z","parentId":"e4"}
+{"type":"assistant.message","data":{"messageId":"m2","model":"gpt-test","content":"","toolRequests":[{"toolCallId":"c2","name":"apply_patch","arguments":"*** Begin Patch","type":"function"}]},"id":"e6","timestamp":"2026-12-29T10:00:09.000Z","parentId":"e5"}
+{"type":"tool.execution_complete","data":{"toolCallId":"c2","success":false,"error":{"message":"Failed to apply patch","code":"failure"}},"id":"e7","timestamp":"2026-12-29T10:00:10.000Z","parentId":"e6"}
+{"type":"assistant.message","data":{"messageId":"m3","model":"gpt-test","content":"The variable is undefined; I could not patch it."},"id":"e8","timestamp":"2026-12-29T10:00:11.000Z","parentId":"e7"}
+{"type":"assistant.message","data":{"messageId":"m4","model":"gpt-test","content":""},"id":"e9","timestamp":"2026-12-29T10:00:12.000Z","parentId":"e8"}
+not json

@@ -1,0 +1,8 @@
+#!/bin/sh
+# funes runs this on Linux and macOS: setup add [MEMORY] | setup remove
+# The hooks and converter run on Node, so Node must be on PATH.
+if ! command -v node >/dev/null 2>&1; then
+  echo "funes copilot: Node.js is required (hooks and converter run on it); install it or add it to PATH" >&2
+  exit 1
+fi
+exec node "$(dirname "$0")/setup.mjs" "$@"
